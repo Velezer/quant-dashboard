@@ -12,7 +12,7 @@ const NATIVE_TIMEFRAME: &str = "1h";
 const STOCKBIT_TIMEFRAME: &str = "1d";
 const STOCKBIT_SOURCE: &str = "stockbit_regular_yfinance_fallback";
 const STOCKBIT_MAX_BAR_AGE_NS: i64 = 5 * NANOS_PER_DAY;
-const STOCKBIT_HISTORY_NS: i64 = 7 * NANOS_PER_DAY;
+const STOCKBIT_HISTORY_NS: i64 = 30 * NANOS_PER_DAY;
 const MAX_STOCKBIT_TARGET_CANDLES: i64 = 32;
 const STOCKBIT_SESSION_CLOSE_NS_AFTER_LOCAL_MIDNIGHT: i64 =
     16 * 60 * 60 * NANOS_PER_SECOND + 15 * 60 * NANOS_PER_SECOND;
@@ -148,6 +148,21 @@ struct Candidate {
     price_basis: &'static str,
     reference_bar_time: i64,
     reference_close: f64,
+    trade_plan: Option<ResearchTradePlan>,
+}
+
+#[derive(serde::Serialize)]
+struct ResearchTradePlan {
+    status: &'static str,
+    side: &'static str,
+    entry_price: f64,
+    stop_loss_price: f64,
+    take_profit_price: f64,
+    risk_reward_ratio: f64,
+    atr: f64,
+    atr_period: usize,
+    horizon: &'static str,
+    execution_status: &'static str,
 }
 
 #[derive(Default)]
@@ -162,6 +177,7 @@ struct ForecastValue {
     return_pct: f64,
     reference_bar_time: i64,
     reference_close: f64,
+    trade_plan: Option<ResearchTradePlan>,
 }
 
 enum InstrumentForecast {
@@ -514,6 +530,7 @@ fn candidate(scope: ForecastScope, instrument: &Value, value: ForecastValue) -> 
         price_basis: scope.price_basis(),
         reference_bar_time: value.reference_bar_time / NANOS_PER_SECOND,
         reference_close: value.reference_close,
+        trade_plan: value.trade_plan,
     }
 }
 
@@ -679,10 +696,21 @@ fn forecast_tokocrypto_history(
     Ok(return_pct.map_or(
         InstrumentForecast::InvalidHistory,
         |return_pct| {
+            let atr = true_range_atr(
+                &hourly
+                    .iter()
+                    .rev()
+                    .take(24)
+                    .map(|bar| (bar.high, bar.low, bar.close))
+                    .collect::<Vec<_>>(),
+            );
             InstrumentForecast::Forecasted(ForecastValue {
                 return_pct,
                 reference_bar_time: reference.time,
                 reference_close: reference.close,
+                trade_plan: atr.and_then(|atr| {
+                    make_research_plan(reference.close, return_pct, atr, 24, "24h")
+                }),
             })
         },
     ))
@@ -697,7 +725,7 @@ fn forecast_stockbit_history(
         market,
         symbol,
         STOCKBIT_TIMEFRAME,
-        3,
+        20,
         STOCKBIT_SOURCE,
         MAX_AGGREGATION_SOURCE_CANDLES,
         cutoff - STOCKBIT_HISTORY_NS,
@@ -720,11 +748,82 @@ fn forecast_stockbit_history(
     if !return_pct.is_finite() {
         return Ok(InstrumentForecast::InvalidHistory);
     }
+    let atr = true_range_atr(
+        &bars
+            .iter()
+            .rev()
+            .take(14)
+            .map(|bar| (bar.high, bar.low, bar.close))
+            .collect::<Vec<_>>(),
+    );
     Ok(InstrumentForecast::Forecasted(ForecastValue {
         return_pct,
         reference_bar_time: latest.time,
         reference_close: latest.close,
+        trade_plan: atr.and_then(|atr| {
+            make_research_plan(latest.close, return_pct, atr, 14, "next IDX session")
+        }),
     }))
+}
+
+fn true_range_atr(bars: &[(f64, f64, f64)]) -> Option<f64> {
+    if bars.len() < 2 {
+        return None;
+    }
+    let mut chronological = bars.to_vec();
+    chronological.reverse();
+    let mut ranges = Vec::with_capacity(bars.len());
+    for (index, (high, low, close)) in chronological.iter().copied().enumerate() {
+        if ![high, low, close].into_iter().all(f64::is_finite)
+            || high < low
+            || low <= 0.0
+            || close <= 0.0
+        {
+            return None;
+        }
+        let previous = index.checked_sub(1).map(|i| chronological[i].2);
+        let range = previous.map_or(high - low, |prior_close| {
+            (high - low)
+                .max((high - prior_close).abs())
+                .max((low - prior_close).abs())
+        });
+        if !range.is_finite() || range <= 0.0 {
+            return None;
+        }
+        ranges.push(range);
+    }
+    let value = ranges.iter().sum::<f64>() / ranges.len() as f64;
+    (value.is_finite() && value > 0.0).then_some(value)
+}
+
+fn make_research_plan(
+    entry: f64,
+    projected_pct: f64,
+    atr: f64,
+    period: usize,
+    horizon: &'static str,
+) -> Option<ResearchTradePlan> {
+    if !entry.is_finite()
+        || entry <= atr
+        || !projected_pct.is_finite()
+        || projected_pct <= 0.0
+        || !atr.is_finite()
+        || atr <= 0.0
+    {
+        return None;
+    }
+    Some(ResearchTradePlan {
+        status: "RESEARCH_ONLY",
+        side: "LONG",
+        entry_price: entry,
+        stop_loss_price: entry - atr,
+        take_profit_price: entry + 2.0 * atr,
+        risk_reward_ratio: 2.0,
+        atr,
+        atr_period: period,
+        horizon,
+        execution_status: "NOT_EXECUTION_VALIDATED",
+    })
 }
 
 fn valid_ohlcv(bar: &StrategyBar) -> bool {

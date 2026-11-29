@@ -122,6 +122,29 @@ function normalizeCandidate(candidate, scope) {
     if (candidate.validation_status !== undefined && candidate.validation_status !== 'UNVALIDATED_RESEARCH') {
         throw new Error('A forecast candidate did not identify itself as unvalidated research.');
     }
+    const plan = candidate.trade_plan;
+    let tradePlan = null;
+    if (plan !== undefined && plan !== null) {
+        if (plan.status !== 'RESEARCH_ONLY' || plan.side !== 'LONG'
+            || plan.execution_status !== 'NOT_EXECUTION_VALIDATED'
+            || !['entry_price', 'stop_loss_price', 'take_profit_price', 'risk_reward_ratio', 'atr']
+                .every((key) => typeof plan[key] === 'number' && Number.isFinite(plan[key]) && plan[key] > 0)
+            || !(plan.stop_loss_price < plan.entry_price && plan.entry_price < plan.take_profit_price)) {
+            throw new Error('A forecast candidate contains an invalid research plan.');
+        }
+        tradePlan = {
+            status: plan.status,
+            side: plan.side,
+            execution_status: plan.execution_status,
+            entry_price: plan.entry_price,
+            stop_loss_price: plan.stop_loss_price,
+            take_profit_price: plan.take_profit_price,
+            risk_reward_ratio: plan.risk_reward_ratio,
+            atr: plan.atr,
+            atr_period: countValue(plan.atr_period, 'ATR period'),
+            horizon: optionalText(plan.horizon, 'plan horizon'),
+        };
+    }
     return {
         symbol: candidate.symbol.trim(),
         forecast_return_pct: candidate.forecast_return_pct,
@@ -132,6 +155,7 @@ function normalizeCandidate(candidate, scope) {
         quote_currency: optionalText(candidate.quote_currency, 'quote currency'),
         instrument_id: optionalText(candidate.instrument_id, 'instrument identity'),
         reference_bar_time: optionalEpoch(candidate.reference_bar_time, 'reference candle time'),
+        trade_plan: tradePlan,
     };
 }
 
@@ -555,6 +579,34 @@ export function initializeGainerForecast(doc = document) {
         host.append(meta);
     }
 
+    function appendResearchPlan(host, candidate) {
+        const plan = candidate.trade_plan;
+        const section = element('section', 'gainer-forecast-plan');
+        section.append(element('h4', '', 'Research trade plan'));
+        if (!plan) {
+            section.append(element('p', 'gainer-forecast-exclusions',
+                'No long setup: the projection is non-positive or ATR history is insufficient.'));
+        } else {
+            const rows = element('dl', 'gainer-forecast-plan-levels');
+            for (const [label, value] of [
+                ['Entry reference', plan.entry_price],
+                ['Stop loss', plan.stop_loss_price],
+                ['Take profit', plan.take_profit_price],
+            ]) {
+                rows.append(element('dt', '', label));
+                rows.append(element('dd', '', value.toLocaleString('en-US', { maximumSignificantDigits: 10 })
+                    + (candidate.quote_currency ? ' ' + candidate.quote_currency : '')));
+            }
+            rows.append(element('dt', '', 'Risk / reward'));
+            rows.append(element('dd', '', '1 : ' + plan.risk_reward_ratio.toLocaleString('en-US')));
+            section.append(rows);
+            section.append(element('p', 'gainer-forecast-exclusions',
+                'ATR(' + plan.atr_period + ') · ' + plan.horizon
+                + '. Research only; excludes fees, slippage, liquidity and position sizing. Not execution validated.'));
+        }
+        host.append(section);
+    }
+
     function appendCandidates(payload, host, expired) {
         const scope = scopeConfig(payload);
         if (payload.status === 'SCHEDULED') return;
@@ -577,6 +629,7 @@ export function initializeGainerForecast(doc = document) {
             topCard.append(element('h3', '', candidateName(top)));
             topCard.append(element('strong', 'gainer-forecast-return', formatForecastReturn(top.forecast_return_pct)));
             appendCandidateMeta(topCard, top);
+            appendResearchPlan(topCard, top);
             host.append(topCard);
             return;
         }
@@ -595,6 +648,7 @@ export function initializeGainerForecast(doc = document) {
         topCard.append(element('h3', '', candidateName(top)));
         topCard.append(element('strong', 'gainer-forecast-return', formatForecastReturn(top.forecast_return_pct)));
         appendCandidateMeta(topCard, top);
+        appendResearchPlan(topCard, top);
         grid.append(topCard);
 
         const shortlist = element('section', 'gainer-forecast-shortlist');

@@ -46,6 +46,24 @@ fn complete_four_hour_buckets_preserve_ohlcv_and_stop_at_gaps() {
 }
 
 #[test]
+fn atr_research_plan_uses_a_defined_stop_and_two_to_one_target() {
+    let bars = vec![(12.0, 9.0, 10.0), (14.0, 10.0, 12.0), (16.0, 11.0, 13.0)];
+    let atr = true_range_atr(&bars).unwrap();
+    let plan = make_research_plan(100.0, 1.0, atr, 14, "next session").unwrap();
+    assert_eq!(plan.entry_price, 100.0);
+    assert_eq!(plan.stop_loss_price, 96.0);
+    assert_eq!(plan.take_profit_price, 108.0);
+    assert_eq!(plan.risk_reward_ratio, 2.0);
+    assert_eq!(plan.execution_status, "NOT_EXECUTION_VALIDATED");
+}
+
+#[test]
+fn nonpositive_forecasts_do_not_get_a_long_trade_plan() {
+    assert!(make_research_plan(100.0, 0.0, 2.0, 14, "next session").is_none());
+    assert!(make_research_plan(100.0, -1.0, 2.0, 14, "next session").is_none());
+}
+
+#[test]
 fn older_or_invalid_hours_cannot_take_the_place_of_a_completed_bucket() {
     let cutoff = 3 * FOUR_HOUR_NS;
     let mut native = hours();
@@ -179,6 +197,7 @@ fn candidate(symbol: &str, forecast_return_pct: f64) -> Candidate {
         price_basis: "venue_native",
         reference_bar_time: 3 * FOUR_HOUR_NS / NANOS_PER_SECOND,
         reference_close: 110.0,
+        trade_plan: None,
     }
 }
 
@@ -274,6 +293,7 @@ fn stockbit_payload_uses_its_own_session_target_and_proxy_identity() {
             price_basis: "yahoo_unadjusted",
             reference_bar_time: cutoff - NANOS_PER_DAY,
             reference_close: 10_000.0,
+            trade_plan: None,
         }],
     );
     assert_eq!(payload["status"], "READY");
