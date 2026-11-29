@@ -255,7 +255,20 @@ test('ready page shows the projected return and prospective outcomes', async () 
         json: async () => forecast({
             status: 'READY',
             forecasted_count: 18,
-            candidates: [candidate('tokocrypto_spot')],
+            candidates: [candidate('tokocrypto_spot', {
+                trade_plan: {
+                    status: 'RESEARCH_ONLY',
+                    side: 'LONG',
+                    entry_price: 100,
+                    stop_loss_price: 95,
+                    take_profit_price: 110,
+                    risk_reward_ratio: 2,
+                    atr: 5,
+                    atr_period: 24,
+                    horizon: '24h',
+                    execution_status: 'NOT_EXECUTION_VALIDATED',
+                },
+            })],
             observed_outcomes: {
                 sample_count: 4,
                 mean_realized_return_pct: 1.25,
@@ -277,6 +290,10 @@ test('ready page shows the projected return and prospective outcomes', async () 
         assert.match(renderedText, /Mean realized gross return/);
         assert.match(renderedText, /Settled top-pick observations/);
         assert.match(renderedText, /Top picks with positive returns/);
+        assert.match(renderedText, /Research trade plan/);
+        assert.match(renderedText, /Stop loss/);
+        assert.match(renderedText, /Take profit/);
+        assert.match(renderedText, /Not execution validated/);
     } finally {
         globalThis.fetch = originalFetch;
     }
