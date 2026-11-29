@@ -143,6 +143,11 @@ td { padding:13px; vertical-align:top; border-top:1px solid #263447; color:#c7d3
 .gainer-forecast-top { border-color:#38757d; background:linear-gradient(135deg,#102b31,#0c1923 78%); }
 .gainer-forecast-top-label,.gainer-forecast-shortlist h4 { display:block; color:#81d8d5; font-size:.65rem; font-weight:650; letter-spacing:.08em; text-transform:uppercase; }
 .gainer-forecast-top-label { margin-bottom:7px; }
+.gainer-forecast-plan { margin-top:12px; padding-top:10px; border-top:1px solid #2a4654; }
+.gainer-forecast-plan h4 { margin:0 0 7px; color:#d6e8eb; font-size:.78rem; }
+.gainer-forecast-plan-levels { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 12px; margin:0; font-size:.75rem; }
+.gainer-forecast-plan-levels dt { color:#a9bec7; }
+.gainer-forecast-plan-levels dd { margin:0; color:#f0f8f8; font-variant-numeric:tabular-nums; text-align:right; }
 .gainer-forecast-top h3 { margin:0 0 6px; color:#f0f8f8; font-size:1.12rem; overflow-wrap:anywhere; }
 .gainer-forecast-return { display:block; color:#b7eee2; font:600 1.15rem/1.45 ui-monospace,monospace; font-variant-numeric:tabular-nums; }
 .gainer-forecast-candidate-meta { display:flex; flex-wrap:wrap; gap:4px 13px; margin:8px 0 0; color:#a9bec7; font-size:.68rem; overflow-wrap:anywhere; }
