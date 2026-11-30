@@ -1,4 +1,4 @@
-use super::{api_error,has_json_content_type,query_values,read_post_body,respond,RequestContext};
+use super::{api_error,has_json_content_type,query_values,read_post_body,respond,respond_no_store,RequestContext};
 use crate::*;
 use serde_json::json;
 use std::sync::TryLockError;
@@ -35,7 +35,7 @@ pub(super) fn handle<'a>(request: RequestContext<'a>) -> Result<(),RequestContex
             return Ok(());
         };
         match open_db_minimal(db).and_then(|connection| gainer_forecast_latest(&connection, scope)) {
-            Ok(value) => respond(stream, crate::wire::encode(&value).unwrap_or_default(), "200 OK"),
+            Ok(value) => respond_no_store(stream, crate::wire::encode(&value).unwrap_or_default(), "200 OK"),
             Err(error) => api_error(stream, "500 Internal Server Error", error),
         }
         return Ok(());

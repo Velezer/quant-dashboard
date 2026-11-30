@@ -736,10 +736,12 @@ export function initializeGainerForecast(doc = document) {
             setStatus('Loading the latest saved ' + FORECAST_SCOPES[requestedScope].label + ' forecast…', 'loading');
         }
         try {
-            const url = FORECAST_URL + '?scope=' + encodeURIComponent(requestedScope);
+            const url = FORECAST_URL + '?scope=' + encodeURIComponent(requestedScope)
+                + '&_=' + Date.now();
             const payload = normalizeGainerForecast(await requestJson(url, {
                 signal: controller.signal,
                 cache: 'no-store',
+                headers: { 'Cache-Control': 'no-cache', Pragma: 'no-cache' },
             }), requestedScope);
             if (requestController !== controller || requestedScope !== currentScope) return;
             latestPayload = payload;
