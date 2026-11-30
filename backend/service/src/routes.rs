@@ -33,6 +33,14 @@ fn respond(mut stream: TcpStream, body: String, status: &str) {
     write_response_parts(&mut stream, &head, &body);
 }
 
+fn respond_no_store(mut stream: TcpStream, body: String, status: &str) {
+    let head = format!(
+        "HTTP/1.1 {status}\r\nContent-Type: application/json; charset=utf-8\r\nCache-Control: no-store, no-cache, must-revalidate\r\nPragma: no-cache\r\nExpires: 0\r\nAccess-Control-Allow-Origin: *\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        body.len()
+    );
+    write_response_parts(&mut stream, &head, &body);
+}
+
 fn respond_html(mut stream: TcpStream, body: String, status: &str) {
     let head = format!(
         "HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-cache\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",

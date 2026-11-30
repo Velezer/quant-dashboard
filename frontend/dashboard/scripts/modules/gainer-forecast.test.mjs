@@ -232,14 +232,21 @@ test('page loads the scheduled result automatically and has no scan trigger', as
     const { doc, status, results } = fakeDocument();
     const originalFetch = globalThis.fetch;
     let requests = 0;
-    globalThis.fetch = async () => {
+    let requestedUrl = '';
+    let requestOptions = null;
+    globalThis.fetch = async (url, options) => {
         requests += 1;
+        requestedUrl = String(url);
+        requestOptions = options;
         return { ok: true, json: async () => ({ ...forecast(), status: 'SCHEDULED', schedule: schedule() }) };
     };
     try {
         initializeGainerForecast(doc);
         await new Promise(resolve => setImmediate(resolve));
         assert.equal(requests, 1);
+        assert.match(requestedUrl, /[?&]_=/);
+        assert.equal(requestOptions.cache, 'no-store');
+        assert.equal(requestOptions.headers['Cache-Control'], 'no-cache');
         assert.match(status.textContent, /Next scan/);
         assert.ok(results.children.length > 0);
     } finally {
