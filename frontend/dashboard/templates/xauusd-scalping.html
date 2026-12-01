@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="A manual XAUUSD workspace with a one-minute TradingView technical-rating gauge, chart, and editable risk-size calculator.">
+    <meta name="description" content="A one-minute TradingView long and short bias gauge for OANDA:XAUUSD, with its price chart for context.">
     <meta name="color-scheme" content="dark">
     <title>XAUUSD scalping desk · Quant Desk</title>
     <link rel="stylesheet" href="/web/styles/xauusd-scalping.css">
@@ -25,13 +25,13 @@
     <main id="main" class="page-shell">
         <section class="hero" aria-labelledby="page-title">
             <div>
-                <p class="eyebrow">MANUAL PLANNING · USD PER TROY OUNCE</p>
-                <h1 id="page-title">Gold scalp desk</h1>
-                <p class="lede">Keep the chart, invalidation level, and risk estimate together before you make a decision.</p>
+                <p class="eyebrow">ONE-MINUTE BIAS · USD PER TROY OUNCE</p>
+                <h1 id="page-title">XAUUSD long / short gauge</h1>
+                <p class="lede">See TradingView’s one-minute directional rating, with the OANDA price chart below for context.</p>
             </div>
             <aside class="scope-callout" aria-label="Workspace scope">
-                <span class="scope-label">Analysis only</span>
-                <p>No broker account, validated strategy signal, saved plan, or order action is connected. The TradingView gauge is a third-party indicator summary; calculator inputs stay in this browser tab.</p>
+                <span class="scope-label">Indicator summary</span>
+                <p>This is a TradingView technical rating, not a validated XAUUSD scalping strategy or trade instruction.</p>
             </aside>
         </section>
 
@@ -39,7 +39,7 @@
             <div class="direction-gauge-heading">
                 <div>
                     <p class="eyebrow">ONE-MINUTE DIRECTION CHECK</p>
-                    <h2 id="direction-gauge-title">TradingView technical-rating gauge</h2>
+                    <h2 id="direction-gauge-title">Long / short bias</h2>
                     <p class="direction-gauge-intro">Read Buy or Strong Buy as a long bias, Sell or Strong Sell as a short bias, and Neutral as no directional bias. This is TradingView’s indicator summary, not a trade instruction.</p>
                 </div>
                 <div class="direction-gauge-controls">
@@ -81,7 +81,7 @@
                     </div>
                     <span class="symbol-pill">OANDA:XAUUSD</span>
                 </div>
-                <p class="chart-description">External TradingView OANDA chart; its stream is labeled indicative and may differ from your broker. Enter your broker’s prices in the calculator; chart prices are not copied automatically. <a href="https://www.tradingview.com/symbols/OANDA-XAUUSD/" target="_blank" rel="noopener noreferrer">Open the chart if the embed is unavailable.</a></p>
+                <p class="chart-description">External TradingView OANDA chart; its indicative stream may differ from your broker’s quote. <a href="https://www.tradingview.com/symbols/OANDA-XAUUSD/" target="_blank" rel="noopener noreferrer">Open the chart if the embed is unavailable.</a></p>
                 <div class="chart-frame" role="region" aria-label="TradingView OANDA XAUUSD one-minute chart">
                     <div class="tradingview-widget-container">
                         <div class="tradingview-widget-container__widget"></div>
@@ -115,125 +115,11 @@
                 </div>
                 <p class="chart-recovery">If the chart is blank, check your connection or <a href="https://www.tradingview.com/symbols/OANDA-XAUUSD/" target="_blank" rel="noopener noreferrer">open it on TradingView</a>.</p>
             </section>
-
-            <section class="panel calculator-panel" aria-labelledby="calculator-title">
-                <div class="panel-heading calculator-heading">
-                    <div>
-                        <p class="eyebrow">SCENARIO CALCULATOR</p>
-                        <h2 id="calculator-title">Plan the risk first</h2>
-                    </div>
-                    <span class="manual-tag">Manual inputs</span>
-                </div>
-                <p class="calculator-intro">Size is estimated from your reference balance, stop distance, contract size, and costs. It is not an order quantity.</p>
-
-                <form id="xauusd-risk-form" novalidate>
-                    <div class="field-grid">
-                        <label class="field" for="reference-balance">
-                            <span>Reference balance (USD)</span>
-                            <input id="reference-balance" name="referenceBalance" type="number" min="0.01" step="any" value="10000" inputmode="decimal" aria-describedby="reference-balance-help reference-balance-error">
-                            <small id="reference-balance-help">Hypothetical value only; no account is connected.</small>
-                            <small class="field-error" id="reference-balance-error"></small>
-                        </label>
-                        <label class="field" for="risk-percent">
-                            <span>Risk budget (%)</span>
-                            <input id="risk-percent" name="riskPercent" type="number" min="0.01" max="100" step="0.01" value="0.5" inputmode="decimal" aria-describedby="risk-percent-help risk-percent-error">
-                            <small id="risk-percent-help">Your chosen scenario; 0.5% is only a sample.</small>
-                            <small class="field-error" id="risk-percent-error"></small>
-                        </label>
-
-                        <fieldset class="field direction-field" aria-describedby="direction-help">
-                            <legend>Direction</legend>
-                            <div class="direction-options">
-                                <label><input type="radio" name="direction" value="long" checked> <span>Long</span></label>
-                                <label><input type="radio" name="direction" value="short"> <span>Short</span></label>
-                            </div>
-                            <small id="direction-help">The stop and target must be on the correct side of entry.</small>
-                        </fieldset>
-                        <label class="field" for="entry-price">
-                            <span>Entry price (USD/oz)</span>
-                            <input id="entry-price" name="entryPrice" type="number" min="0.01" step="0.01" placeholder="Enter broker quote" inputmode="decimal" aria-describedby="entry-price-help entry-price-error">
-                            <small id="entry-price-help">Use the quote you would actually trade.</small>
-                            <small class="field-error" id="entry-price-error"></small>
-                        </label>
-                        <label class="field" for="stop-price">
-                            <span>Stop price (USD/oz)</span>
-                            <input id="stop-price" name="stopPrice" type="number" min="0.01" step="0.01" placeholder="Set invalidation" inputmode="decimal" aria-describedby="stop-price-help stop-price-error">
-                            <small id="stop-price-help">A stop price does not guarantee a fill.</small>
-                            <small class="field-error" id="stop-price-error"></small>
-                        </label>
-                        <label class="field" for="target-price">
-                            <span>Target price (USD/oz)</span>
-                            <input id="target-price" name="targetPrice" type="number" min="0.01" step="0.01" placeholder="Enter target" inputmode="decimal" aria-describedby="target-price-help target-price-error">
-                            <small id="target-price-help">Used for a price-based reward/risk estimate.</small>
-                            <small class="field-error" id="target-price-error"></small>
-                        </label>
-                        <label class="field" for="contract-size">
-                            <span>Contract size (troy oz / lot)</span>
-                            <input id="contract-size" name="contractSize" type="number" min="0.000001" step="any" value="100" inputmode="decimal" aria-describedby="contract-size-help contract-size-error">
-                            <small id="contract-size-help">100 oz is a common example; verify your broker’s spec.</small>
-                            <small class="field-error" id="contract-size-error"></small>
-                        </label>
-                        <label class="field" for="round-trip-cost">
-                            <span>Round-trip cost (USD / lot)</span>
-                            <input id="round-trip-cost" name="roundTripCost" type="number" min="0" step="any" value="0" inputmode="decimal" aria-describedby="round-trip-cost-help round-trip-cost-error">
-                            <small id="round-trip-cost-help">Include costs not already reflected in your quotes; avoid counting spread twice.</small>
-                            <small class="field-error" id="round-trip-cost-error"></small>
-                        </label>
-                        <label class="field" for="minimum-volume">
-                            <span>Minimum volume (lots)</span>
-                            <input id="minimum-volume" name="minimumVolume" type="number" min="0.000001" step="any" value="0.01" inputmode="decimal" aria-describedby="minimum-volume-help minimum-volume-error">
-                            <small id="minimum-volume-help">Confirm the broker’s minimum trade size.</small>
-                            <small class="field-error" id="minimum-volume-error"></small>
-                        </label>
-                        <label class="field" for="volume-step">
-                            <span>Volume step (lots)</span>
-                            <input id="volume-step" name="volumeStep" type="number" min="0.000001" step="any" value="0.01" inputmode="decimal" aria-describedby="volume-step-help volume-step-error">
-                            <small id="volume-step-help">The result is rounded down to this broker increment.</small>
-                            <small class="field-error" id="volume-step-error"></small>
-                        </label>
-                    </div>
-                    <button class="calculate-button" type="submit">Calculate scenario</button>
-                </form>
-
-                <p id="calculator-status" class="calculator-status" role="status" aria-live="polite">Enter your broker’s entry, stop, and target, then calculate. No values are saved.</p>
-
-                <section id="calculation-results" class="calculation-results" aria-labelledby="results-title" hidden>
-                    <div class="result-highlight">
-                        <div>
-                            <p class="eyebrow">VOLUME ROUNDED DOWN</p>
-                            <h3 id="results-title"><span id="result-lots">—</span></h3>
-                            <p id="result-size-note" class="result-size-note"></p>
-                        </div>
-                        <span class="result-mark" aria-hidden="true">Au</span>
-                    </div>
-                    <dl class="result-grid">
-                        <div><dt>Risk budget</dt><dd id="result-budget">—</dd></div>
-                        <div><dt>Modeled stop risk</dt><dd id="result-stop-risk">—</dd></div>
-                        <div><dt>Gross price R:R</dt><dd id="result-gross-rr">—</dd></div>
-                        <div><dt>Estimated net R:R</dt><dd id="result-net-rr">—</dd></div>
-                        <div><dt>Net target P/L estimate</dt><dd id="result-target-pnl">—</dd></div>
-                        <div><dt>Reference exposure</dt><dd id="result-exposure">—</dd></div>
-                    </dl>
-                    <p id="result-cost-note" class="result-cost-note"></p>
-                </section>
-            </section>
         </div>
-
-        <section class="limits-panel" aria-labelledby="limits-title">
-            <div>
-                <p class="eyebrow">READ THE ESTIMATE CAREFULLY</p>
-                <h2 id="limits-title">Broker rules change the numbers.</h2>
-            </div>
-            <div class="limits-copy">
-                <p><strong>Calculation:</strong> risk per lot = stop distance × contract size + estimated round-trip cost. Volume is the risk budget divided by that amount, rounded down to your entered volume step.</p>
-                <p>Confirm contract size, minimum volume, spread, commission, and price precision with your broker. Use a consistent quote basis and do not count spread twice. Stop orders can slip or gap. Currency conversion, margin, leverage, broker price-step rounding, taxes, and financing costs are not modeled. The chart and gauge use TradingView’s indicative OANDA feed and may differ from your quote. The gauge is not a validated strategy, personalized recommendation, position, or order. Its refresh-request time does not verify the embedded quote’s freshness.</p>
-                <p>The dashboard separately tracks Pluang Commodities XAUUSD with 15-minute Yahoo COMEX gold futures (`GC=F`) as research data. That futures proxy can differ from Pluang’s contract and from this indicative OANDA chart. Calculator inputs are temporary and remain in this browser tab.</p>
-            </div>
-        </section>
     </main>
 
     <footer class="site-footer">
-        <span>QUANT DESK · XAUUSD MANUAL WORKSPACE</span>
+        <span>QUANT DESK · XAUUSD DIRECTION GAUGE</span>
         <a href="/">Return to dashboard</a>
     </footer>
     <script type="module" src="/web/scripts/xauusd-scalping.js"></script>
