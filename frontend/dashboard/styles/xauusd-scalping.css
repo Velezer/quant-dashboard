@@ -115,6 +115,35 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid 
 .panel-heading h2 { margin: 0; font-size: 21px; font-weight: 620; letter-spacing: -.02em; line-height: 1.25; }
 .symbol-pill, .manual-tag { flex: 0 0 auto; display: inline-flex; align-items: center; min-height: 30px; padding: 4px 9px; border: 1px solid #57482a; border-radius: 6px; background: rgba(49, 40, 21, .55); color: #f0d48e; font: 600 12px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace; }
 .manual-tag { border-color: #33445a; background: #121e2c; color: #b8c6d7; font-family: inherit; }
+.direction-gauge-panel { margin-bottom: 18px; padding: 20px; }
+.direction-gauge-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
+.direction-gauge-heading .eyebrow { margin-bottom: 5px; }
+.direction-gauge-heading h2 { margin: 0; font-size: 22px; font-weight: 620; letter-spacing: -.025em; line-height: 1.25; }
+.direction-gauge-intro { max-width: 800px; margin: 8px 0 0; color: var(--muted); font-size: 14px; line-height: 1.55; }
+.direction-gauge-controls { display: flex; align-items: center; gap: 9px; flex: 0 0 auto; }
+.gauge-refresh-button { min-height: 40px; padding: 0 13px; border: 1px solid #42546a; border-radius: 7px; background: #101b29; color: var(--text); font: inherit; font-size: 13px; font-weight: 650; line-height: 1.3; cursor: pointer; }
+.gauge-refresh-button:hover { border-color: #9c8044; background: #211d13; color: #f2d790; }
+.direction-gauge-layout { display: grid; grid-template-columns: minmax(290px, .55fr) minmax(0, 1fr); align-items: center; gap: 22px; margin-top: 16px; }
+.direction-gauge-frame { min-width: 0; height: 282px; overflow: hidden; border: 1px solid #202d3d; border-radius: 8px; background: #0a111b; }
+.direction-gauge-embed { position: relative; width: 100%; height: 100%; }
+.gauge-loading { position: absolute; z-index: 2; inset: 0; display: grid; place-items: center; margin: 0; padding: 18px; background: rgba(10, 17, 27, .94); color: var(--muted); font-size: 14px; text-align: center; }
+.direction-gauge-embed .tradingview-widget-container { display: flex; flex-direction: column; width: 100%; height: 100%; }
+.direction-gauge-embed .tradingview-widget-container__widget { flex: 1 1 auto; width: 100%; min-height: 0; }
+.direction-gauge-embed .tradingview-widget-copyright { flex: 0 0 28px; height: 28px; padding: 3px 8px; color: var(--subtle); font-size: 11px; text-align: right; }
+.direction-gauge-embed .tradingview-widget-copyright a { color: #c5a34f; }
+.direction-gauge-embed .tradingview-widget-container iframe { display: block; width: 100% !important; height: 100% !important; border: 0; }
+.direction-gauge-details { min-width: 0; }
+.direction-gauge-status { min-height: 24px; margin: 0 0 9px; color: #c3d3e5; font-size: 13px; line-height: 1.5; }
+.direction-gauge-status[data-state="unavailable"] { color: #ffc2b7; }
+.direction-gauge-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.direction-gauge-facts > div { min-width: 0; padding: 9px 10px; border: 1px solid var(--line-soft); border-radius: 6px; background: rgba(7, 13, 21, .56); }
+.direction-gauge-facts dt { color: var(--muted); font-size: 11px; line-height: 1.35; }
+.direction-gauge-facts dd { margin: 4px 0 0; color: #edf2f8; font-size: 13px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.direction-gauge-limit, .direction-gauge-recovery { margin: 10px 0 0; color: var(--subtle); font-size: 12px; line-height: 1.55; }
+.direction-gauge-method { margin-top: 9px; color: #c2cfdd; font-size: 12px; }
+.direction-gauge-method summary { width: fit-content; color: #d4bd83; cursor: pointer; font-weight: 650; text-underline-offset: 3px; }
+.direction-gauge-method p { margin: 6px 0 0; line-height: 1.55; }
+.direction-gauge-recovery a { font-weight: 650; }
 .chart-description, .calculator-intro { margin: 9px 0 13px; color: var(--muted); font-size: 14px; line-height: 1.55; }
 .chart-frame { height: clamp(470px, 68vh, 690px); min-height: 470px; overflow: hidden; border: 1px solid #202d3d; border-radius: 8px; background: #0a111b; }
 .tradingview-widget-container, .tradingview-widget-container__widget { width: 100%; height: 100%; }
@@ -198,6 +227,11 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid 
     .hero h1 { font-size: 38px; }
     .lede { font-size: 16px; }
     .scope-callout { padding: 12px 13px; }
+    .direction-gauge-panel { margin-bottom: 12px; padding: 15px; }
+    .direction-gauge-heading { flex-direction: column; gap: 12px; }
+    .direction-gauge-controls { width: 100%; justify-content: space-between; flex-wrap: wrap; }
+    .direction-gauge-layout { grid-template-columns: minmax(0, 1fr); gap: 13px; margin-top: 13px; }
+    .direction-gauge-frame { height: 280px; }
     .workspace-grid { gap: 12px; }
     .chart-panel, .calculator-panel { padding: 14px; }
     .chart-frame { height: 520px; min-height: 440px; }
@@ -210,6 +244,11 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid 
 
 @media (max-width: 520px) {
     .field-grid { grid-template-columns: minmax(0, 1fr); }
+    .direction-gauge-panel { padding: 13px; }
+    .direction-gauge-controls { align-items: flex-start; flex-direction: column; }
+    .gauge-refresh-button { width: 100%; }
+    .direction-gauge-frame { height: 280px; }
+    .direction-gauge-facts { grid-template-columns: minmax(0, 1fr); }
     .chart-frame { height: 460px; min-height: 420px; }
     .panel-heading { align-items: flex-start; gap: 8px; }
     .symbol-pill, .manual-tag { max-width: 132px; white-space: nowrap; }
