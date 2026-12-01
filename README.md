@@ -75,7 +75,7 @@ Hourly candle sync selects active registered tickers across exchanges. Tokocrypt
 ## Trading and evidence rules
 
 - The dashboard presents plans and research evidence; it has no paper-trading or live-order workflow.
-- `/xauusd-scalping` focuses on a TradingView OANDA:XAUUSD 1m technical-rating gauge with its indicative chart for context. The page requests a widget refresh every 60 seconds while visible; TradingView does not expose the gauge’s quote timestamp, so the displayed request time is not verified market-data freshness. The gauge and chart are separate from the Pluang Commodities 15m research signal, which uses Yahoo `GC=F` futures candles. The page does not create orders.
+- `/xauusd-scalping` shows an app-calculated 15m long/short gauge from the existing six-factor combined score, using the registered Pluang Commodities XAUUSD series and its Yahoo `GC=F` research proxy candles. It recalculates from local history every 60 seconds, displays the latest completed bar and source freshness, and keeps a separate TradingView OANDA:XAUUSD 15m chart for comparison. The model is unvalidated and the page does not create orders.
 - Research-only models remain marked unvalidated. A price inside an entry zone does not make a plan an order instruction.
 - Use the per-ticker [entry validation page](/entry-validation) to backtest the current NWE-led and DSS-led scoring models before sizing research. See the [validation protocol](docs/entry-validation.md) for the held-out evidence and limitations.
 - Historical claims retain their symbol, asset class, strategy, data window, and validation status. Win rate or total P&L is not a substitute for CAGR.

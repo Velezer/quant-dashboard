@@ -153,10 +153,12 @@ lesson only when it will improve future tasks.
   final publication and mark closed-market rows historical.
 - Check aggregate readiness merges: replacing a product entry with a worker
   fragment undercounts instruments. Add counts and keep examples bounded.
-- A TradingView technical-analysis embed supports a one-minute OANDA:XAUUSD
-  summary, but its iframe does not expose the quote timestamp. Keep the page's
-  60-second embed-request time distinct from verified feed freshness, and retain
-  a visible retry and direct-provider recovery path.
+- The XAUUSD page's app-calculated 15m gauge must use the registered
+  Pluang Commodities product scope and the existing six-factor combined score.
+  Its Yahoo `GC=F` candles are a research proxy, not a Pluang or OANDA quote.
+  The page can reread local history every 60 seconds, but the source refresh is
+  slower; show the latest completed bar, source age, stale/unavailable states,
+  and keep the separate OANDA chart clearly out of the score's data path.
 - The candlestick canvas separates its price plot from the volume pane.
   Clip price overlays to the visible plot bounds: vertical zoom can move an
   indicator band out of view, and an unclipped band can bleed into volume.
