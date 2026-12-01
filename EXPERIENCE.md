@@ -153,6 +153,10 @@ lesson only when it will improve future tasks.
   final publication and mark closed-market rows historical.
 - Check aggregate readiness merges: replacing a product entry with a worker
   fragment undercounts instruments. Add counts and keep examples bounded.
+- A TradingView technical-analysis embed supports a one-minute OANDA:XAUUSD
+  summary, but its iframe does not expose the quote timestamp. Keep the page's
+  60-second embed-request time distinct from verified feed freshness, and retain
+  a visible retry and direct-provider recovery path.
 - The candlestick canvas separates its price plot from the volume pane.
   Clip price overlays to the visible plot bounds: vertical zoom can move an
   indicator band out of view, and an unclipped band can bleed into volume.

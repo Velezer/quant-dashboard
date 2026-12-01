@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="A manual XAUUSD scalping workspace with an external one-minute chart and an editable risk-size calculator.">
+    <meta name="description" content="A manual XAUUSD workspace with a one-minute TradingView technical-rating gauge, chart, and editable risk-size calculator.">
     <meta name="color-scheme" content="dark">
     <title>XAUUSD scalping desk · Quant Desk</title>
     <link rel="stylesheet" href="/web/styles/xauusd-scalping.css">
@@ -31,8 +31,45 @@
             </div>
             <aside class="scope-callout" aria-label="Workspace scope">
                 <span class="scope-label">Analysis only</span>
-                <p>This page has no account connection, trading signal, saved plan, or order action. Your calculator inputs stay in this browser tab.</p>
+                <p>No broker account, validated strategy signal, saved plan, or order action is connected. The TradingView gauge is a third-party indicator summary; calculator inputs stay in this browser tab.</p>
             </aside>
+        </section>
+
+        <section class="panel direction-gauge-panel" aria-labelledby="direction-gauge-title">
+            <div class="direction-gauge-heading">
+                <div>
+                    <p class="eyebrow">ONE-MINUTE DIRECTION CHECK</p>
+                    <h2 id="direction-gauge-title">TradingView technical-rating gauge</h2>
+                    <p class="direction-gauge-intro">Read Buy or Strong Buy as a long bias, Sell or Strong Sell as a short bias, and Neutral as no directional bias. This is TradingView’s indicator summary, not a trade instruction.</p>
+                </div>
+                <div class="direction-gauge-controls">
+                    <span class="symbol-pill">OANDA:XAUUSD · 1m</span>
+                    <button class="gauge-refresh-button" id="refresh-direction-gauge" type="button">Refresh gauge</button>
+                </div>
+            </div>
+
+            <div class="direction-gauge-layout">
+                <div class="direction-gauge-frame" role="region" aria-label="TradingView one-minute XAUUSD technical rating">
+                    <div id="xauusd-technical-gauge" class="direction-gauge-embed" aria-busy="true">
+                        <p class="gauge-loading">Loading TradingView’s one-minute summary…</p>
+                    </div>
+                </div>
+                <div class="direction-gauge-details">
+                    <p id="direction-gauge-status" class="direction-gauge-status" role="status" aria-live="polite">Waiting for the TradingView gauge to load.</p>
+                    <dl class="direction-gauge-facts">
+                        <div><dt>Instrument</dt><dd>OANDA:XAUUSD</dd></div>
+                        <div><dt>Rating interval</dt><dd>1 minute</dd></div>
+                        <div><dt>Refresh requests</dt><dd>Every 60 seconds while this page is visible</dd></div>
+                        <div><dt>Last refresh request</dt><dd><time id="direction-gauge-last-request">Not requested yet</time></dd></div>
+                    </dl>
+                    <p class="direction-gauge-limit">The embedded widget does not expose its underlying market-data timestamp. The time above records when this page requested a refresh, not a verified quote time. Its OANDA feed may differ from your broker.</p>
+                    <details class="direction-gauge-method">
+                        <summary>How to read this rating</summary>
+                        <p>TradingView combines moving-average and oscillator conditions into an overall Buy, Neutral, or Sell rating. It is not a measured win probability or a backtested XAUUSD scalping strategy.</p>
+                    </details>
+                    <p class="direction-gauge-recovery">If the gauge is blank, retry it or <a href="https://www.tradingview.com/symbols/XAUUSD/technicals/?exchange=OANDA" target="_blank" rel="noopener noreferrer">open OANDA:XAUUSD technicals on TradingView</a>.</p>
+                </div>
+            </div>
         </section>
 
         <div class="workspace-grid">
@@ -189,7 +226,7 @@
             </div>
             <div class="limits-copy">
                 <p><strong>Calculation:</strong> risk per lot = stop distance × contract size + estimated round-trip cost. Volume is the risk budget divided by that amount, rounded down to your entered volume step.</p>
-                <p>Confirm contract size, minimum volume, spread, commission, and price precision with your broker. Use a consistent quote basis and do not count spread twice. Stop orders can slip or gap. Currency conversion, margin, leverage, broker price-step rounding, taxes, and financing costs are not modeled. The chart uses TradingView’s indicative OANDA feed and may differ from your quote. This page does not create a signal, recommendation, position, or order.</p>
+                <p>Confirm contract size, minimum volume, spread, commission, and price precision with your broker. Use a consistent quote basis and do not count spread twice. Stop orders can slip or gap. Currency conversion, margin, leverage, broker price-step rounding, taxes, and financing costs are not modeled. The chart and gauge use TradingView’s indicative OANDA feed and may differ from your quote. The gauge is not a validated strategy, personalized recommendation, position, or order. Its refresh-request time does not verify the embedded quote’s freshness.</p>
                 <p>The dashboard separately tracks Pluang Commodities XAUUSD with 15-minute Yahoo COMEX gold futures (`GC=F`) as research data. That futures proxy can differ from Pluang’s contract and from this indicative OANDA chart. Calculator inputs are temporary and remain in this browser tab.</p>
             </div>
         </section>
