@@ -19,6 +19,7 @@
             <a href="/">Dashboard</a>
             <a href="/entry-validation">Backtests</a>
             <a href="/xauusd-scalping" aria-current="page">XAUUSD desk</a>
+            <a href="#aurum-research">AURUM research</a>
         </nav>
     </header>
 
@@ -150,6 +151,111 @@
                 <p class="chart-recovery">If the chart is blank, check your connection or <a href="https://www.tradingview.com/symbols/OANDA-XAUUSD/" target="_blank" rel="noopener noreferrer">open it on TradingView</a>.</p>
             </section>
         </div>
+
+        <section id="aurum-research" class="panel aurum-research-panel" aria-labelledby="aurum-research-title">
+            <div class="aurum-research-heading">
+                <div>
+                    <p class="eyebrow">AURUM · RESEARCH PLAN</p>
+                    <h2 id="aurum-research-title">Evidence before prediction</h2>
+                    <p>The goal is to test gold-market hypotheses against reliable data and untouched out-of-sample evidence. The targets below are objectives from the research brief, not expected or achieved returns.</p>
+                </div>
+                <span class="aurum-research-status">RESEARCH ONLY</span>
+            </div>
+
+            <div class="aurum-target-grid" aria-label="Research performance targets">
+                <article class="aurum-target-card">
+                    <span>Minimum target CAGR</span>
+                    <strong>50%</strong>
+                </article>
+                <article class="aurum-target-card">
+                    <span>Aspirational CAGR</span>
+                    <strong>100%</strong>
+                </article>
+                <article class="aurum-target-card">
+                    <span>Maximum drawdown target</span>
+                    <strong>10%</strong>
+                </article>
+                <article class="aurum-target-card">
+                    <span>Minimum CAGR / drawdown ratio</span>
+                    <strong>2</strong>
+                </article>
+            </div>
+            <p class="aurum-target-note">Any candidate must also show positive expectancy after trading costs. These goals are not guarantees; results that miss them will be reported as such.</p>
+
+            <h3 class="aurum-subheading">Research sequence</h3>
+            <div class="aurum-stage-grid">
+                <article class="aurum-stage-card">
+                    <span class="aurum-stage-label">DATA FOUNDATION</span>
+                    <h4>Make the inputs trustworthy</h4>
+                    <p>Audit source rights, instrument identity, completed-bar timestamps, futures rolls, gaps, costs, and historical macro release vintages before joining data.</p>
+                </article>
+                <article class="aurum-stage-card">
+                    <span class="aurum-stage-label">BASELINES</span>
+                    <h4>Test simple rules first</h4>
+                    <p>Compare moving averages, breakouts, mean reversion, DSS, buy-and-hold, and randomized baselines with fees, spread, slippage, chronological holdouts, and walk-forward checks.</p>
+                </article>
+                <article class="aurum-stage-card">
+                    <span class="aurum-stage-label">STRUCTURE & REGIMES</span>
+                    <h4>Use deterministic definitions</h4>
+                    <p>Test confirmed swings, structure breaks, failed breakouts, compression, volatility regimes, sessions, and macro events without using future bars to confirm past signals.</p>
+                </article>
+                <article class="aurum-stage-card">
+                    <span class="aurum-stage-label">ORDER FLOW</span>
+                    <h4>Require actual trades or book data</h4>
+                    <p>Volume delta, cumulative delta, imbalance, and absorption remain unavailable until an authorized feed supplies aggressor-side trades or order-book events. Candle volume is not a substitute.</p>
+                </article>
+                <article class="aurum-stage-card">
+                    <span class="aurum-stage-label">PROBABILITIES</span>
+                    <h4>Calibrate only after validation</h4>
+                    <p>Estimate direction, sideways outcomes, uncertainty, and expected return only after defining targets and passing out-of-sample checks. Measure calibration and let the model abstain when evidence is weak.</p>
+                </article>
+                <article class="aurum-stage-card">
+                    <span class="aurum-stage-label">INDEPENDENT REVIEW</span>
+                    <h4>Try to reject each result</h4>
+                    <p>Review leakage, data snooping, costs, reproducibility, regime sensitivity, and execution assumptions. Monitor source freshness and model deterioration before considering any later product change.</p>
+                </article>
+            </div>
+
+            <details class="aurum-literature-details">
+                <summary>Starter literature and what it can support</summary>
+                <p class="aurum-literature-intro">This is a source map, not a completed systematic review. The summaries below reflect verified publication metadata or abstracts; full-text methods and reproducibility checks remain open where indicated.</p>
+                <div class="aurum-literature-grid">
+                    <article class="aurum-literature-card">
+                        <h4><a href="https://doi.org/10.1016/j.irfa.2025.104380" target="_blank" rel="noopener noreferrer">Intraday price jumps and co-jumps in gold</a></h4>
+                        <p>Sobti · <em>International Review of Financial Analysis</em> 105 (2025), 104380. Five-minute CME gold futures and SPDR Gold ETF; event-study and regression methods. Full-text methods review pending.</p>
+                    </article>
+                    <article class="aurum-literature-card">
+                        <h4><a href="https://doi.org/10.1016/j.intfin.2017.06.005" target="_blank" rel="noopener noreferrer">Intraday technical trading in precious metals</a></h4>
+                        <p>Batten et al. · <em>Journal of International Financial Markets, Institutions &amp; Money</em> 52 (2018), 102–113. Tests three moving-average rules; exact sample and conclusions need full-text review.</p>
+                    </article>
+                    <article class="aurum-literature-card">
+                        <h4><a href="https://doi.org/10.1016/j.intfin.2021.101481" target="_blank" rel="noopener noreferrer">Intraday technical trading in China's gold market</a></h4>
+                        <p>Jin · <em>Journal of International Financial Markets, Institutions &amp; Money</em> 76 (2022), 101481. The abstract reports 5-minute SHFE futures data (2018–2021) and cautions that attractive out-of-sample performance may not persist after costs and data-snooping controls.</p>
+                    </article>
+                    <article class="aurum-literature-card">
+                        <h4><a href="https://doi.org/10.1016/j.jbankfin.2011.06.007" target="_blank" rel="noopener noreferrer">Macroeconomic news and metal futures</a></h4>
+                        <p>Elder, Miao &amp; Ramchander · <em>Journal of Banking &amp; Finance</em> 36(1) (2012), 51–65. Intraday gold, silver, and copper futures from 2002–2008; event response is context, not a live forecast.</p>
+                    </article>
+                    <article class="aurum-literature-card">
+                        <h4><a href="https://doi.org/10.1093/rfs/hhac008" target="_blank" rel="noopener noreferrer">Order flows in commodity futures markets</a></h4>
+                        <p>Ready &amp; Ready · <em>The Review of Financial Studies</em> 35(10) (2022), 4712–4755. The abstract reports statistically strong but temporary impacts from commodity-index flows; this does not validate candle-derived volume delta.</p>
+                    </article>
+                    <article class="aurum-literature-card">
+                        <h4><a href="https://doi.org/10.1002/fut.21775" target="_blank" rel="noopener noreferrer">Who sets the gold price: London or New York?</a></h4>
+                        <p>Hauptfleisch, Putniņš &amp; Lucey · <em>Journal of Futures Markets</em> 36 (2016), 564–586. Seventeen years of intraday spot/futures data study price discovery, not a 15-minute direction signal.</p>
+                    </article>
+                    <article class="aurum-literature-card">
+                        <h4><a href="https://doi.org/10.1093/jjfinec/nbt003" target="_blank" rel="noopener noreferrer">The price impact of order-book events</a></h4>
+                        <p>Cont, Kukanov &amp; Stoikov · <em>Journal of Financial Econometrics</em> 12(1) (2014), 47–88. NYSE equity data is a method reference only; it is not direct evidence about gold.</p>
+                    </article>
+                    <article class="aurum-literature-card">
+                        <h4><a href="https://www.chicagofed.org/publications/chicago-fed-letter/2021/464" target="_blank" rel="noopener noreferrer">What Drives Gold Prices?</a></h4>
+                        <p>Federal Reserve Bank of Chicago · Chicago Fed Letter 464 (2021). Institutional macro context on real rates, inflation expectations, and activity; not a peer-reviewed intraday strategy study.</p>
+                    </article>
+                </div>
+            </details>
+            <p class="aurum-research-footnote">Current gauge status remains <strong>unvalidated</strong>. It uses a Yahoo Finance COMEX gold futures proxy; this research plan does not add order placement, paper-trading state, or a risk calculator.</p>
+        </section>
     </main>
 
     <footer class="site-footer">

@@ -176,6 +176,32 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid 
 .tradingview-widget-container iframe { display: block; width: 100% !important; height: 100% !important; border: 0; }
 .chart-recovery { margin: 10px 0 0; color: var(--subtle); font-size: 12px; }
 .chart-recovery a { font-weight: 650; }
+.aurum-research-panel { margin-top: 18px; padding: 22px; scroll-margin-top: 18px; }
+.aurum-research-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
+.aurum-research-heading .eyebrow { margin-bottom: 5px; }
+.aurum-research-heading h2 { margin: 0; font-size: 25px; font-weight: 640; letter-spacing: -.025em; line-height: 1.25; }
+.aurum-research-heading p:not(.eyebrow) { max-width: 850px; margin: 8px 0 0; color: var(--muted); font-size: 14px; line-height: 1.6; }
+.aurum-research-status { flex: 0 0 auto; padding: 4px 9px; border: 1px solid #806b3b; border-radius: 999px; background: rgba(93, 72, 27, .2); color: #f1d895; font-size: 11px; font-weight: 800; letter-spacing: .08em; }
+.aurum-target-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; margin-top: 18px; }
+.aurum-target-card { display: grid; gap: 2px; min-width: 0; padding: 11px 12px; border: 1px solid #514329; border-radius: 7px; background: rgba(49, 40, 21, .35); }
+.aurum-target-card span { color: #d6c99e; font-size: 12px; line-height: 1.4; }
+.aurum-target-card strong { color: #f1d895; font: 700 23px/1.25 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.aurum-target-note { margin: 9px 0 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
+.aurum-subheading { margin: 22px 0 10px; color: var(--text); font-size: 17px; font-weight: 650; }
+.aurum-stage-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+.aurum-stage-card { min-width: 0; padding: 13px; border: 1px solid var(--line-soft); border-radius: 7px; background: rgba(7, 13, 21, .44); }
+.aurum-stage-label { color: #d4bd83; font-size: 11px; font-weight: 800; letter-spacing: .08em; line-height: 1.4; }
+.aurum-stage-card h4 { margin: 5px 0 4px; color: var(--text); font-size: 15px; font-weight: 650; line-height: 1.35; }
+.aurum-stage-card p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
+.aurum-literature-details { margin-top: 16px; padding-top: 11px; border-top: 1px solid var(--line-soft); color: #c2cfdd; font-size: 13px; }
+.aurum-literature-details summary { width: fit-content; color: #d4bd83; cursor: pointer; font-size: 14px; font-weight: 650; text-underline-offset: 3px; }
+.aurum-literature-intro { margin: 8px 0 11px; color: var(--muted); font-size: 13px; line-height: 1.55; }
+.aurum-literature-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.aurum-literature-card { min-width: 0; padding: 10px 11px; border: 1px solid var(--line-soft); border-radius: 6px; background: rgba(7, 13, 21, .42); }
+.aurum-literature-card h4 { margin: 0; font-size: 14px; font-weight: 650; line-height: 1.4; }
+.aurum-literature-card p { margin: 5px 0 0; color: var(--muted); font-size: 12px; line-height: 1.55; }
+.aurum-research-footnote { margin: 13px 0 0; padding-top: 10px; border-top: 1px solid var(--line-soft); color: var(--subtle); font-size: 12px; line-height: 1.55; }
+.aurum-research-footnote strong { color: #f1d895; }
 
 .site-footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 17px clamp(16px, 4vw, 48px); border-top: 1px solid rgba(125, 145, 170, .15); color: var(--subtle); font-size: 11px; letter-spacing: .07em; }
 .site-footer a { font-size: 13px; font-weight: 650; letter-spacing: 0; }
@@ -201,6 +227,9 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid 
     .workspace-grid { gap: 12px; }
     .chart-panel { padding: 14px; }
     .chart-frame { height: 520px; min-height: 440px; }
+    .aurum-research-panel { padding: 15px; }
+    .aurum-target-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .aurum-stage-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .panel-heading h2 { font-size: 19px; }
     .site-footer { align-items: flex-start; flex-direction: column; gap: 6px; padding: 14px; }
 }
@@ -213,6 +242,9 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid 
     .gauge-status-row { flex-direction: column-reverse; gap: 5px; }
     .direction-gauge-facts { grid-template-columns: minmax(0, 1fr); }
     .gauge-readiness-list { grid-template-columns: minmax(0, 1fr); }
+    .aurum-research-heading { flex-direction: column; gap: 9px; }
+    .aurum-research-heading h2 { font-size: 22px; }
+    .aurum-stage-grid, .aurum-literature-grid { grid-template-columns: minmax(0, 1fr); }
     .chart-frame { height: 460px; min-height: 420px; }
     .panel-heading { align-items: flex-start; gap: 8px; }
     .symbol-pill { max-width: 132px; white-space: nowrap; }
