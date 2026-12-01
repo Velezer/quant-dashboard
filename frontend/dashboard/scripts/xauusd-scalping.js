@@ -100,10 +100,19 @@ function renderGauge(payload) {
 
     if (payload.status !== 'ok' || !payload.score) {
         clearScore();
+        const sourceIsStale = payload.data_status === 'stale' || series.is_stale === true;
+        const sourceSyncFailed = payload.data_status === 'sync_error';
+        const sourceNote = sourceIsStale
+            ? ' The stored source data is stale.'
+            : sourceSyncFailed
+                ? ' The latest source refresh attempt failed.'
+                : '';
         if (payload.status === 'insufficient_data') {
-            setGaugeState('insufficient', payload.warning || 'Waiting for at least 50 completed 15-minute candles.');
+            const state = sourceIsStale ? 'stale' : sourceSyncFailed ? 'sync_error' : 'insufficient';
+            setGaugeState(state, `${payload.warning || 'Waiting for at least 50 completed 15-minute candles.'}${sourceNote}`);
         } else {
-            setGaugeState('unavailable', payload.warning || 'The 15-minute research candles are unavailable.');
+            const state = sourceIsStale ? 'stale' : sourceSyncFailed ? 'sync_error' : 'unavailable';
+            setGaugeState(state, `${payload.warning || 'The 15-minute research candles are unavailable.'}${sourceNote}`);
         }
         return;
     }
