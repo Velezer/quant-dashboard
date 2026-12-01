@@ -3,9 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="An app-calculated 15-minute XAUUSD long and short research gauge using the registered GC=F proxy candles.">
+    <meta name="description" content="AURUM: an app-calculated 15-minute XAUUSD long and short research gauge using registered GC=F proxy candles.">
     <meta name="color-scheme" content="dark">
-    <title>XAUUSD scalping desk · Quant Desk</title>
+    <title>AURUM XAUUSD research desk · Quant Desk</title>
     <link rel="stylesheet" href="/web/styles/xauusd-scalping.css">
 </head>
 <body>
@@ -25,7 +25,7 @@
     <main id="main" class="page-shell">
         <section class="hero" aria-labelledby="page-title">
             <div>
-                <p class="eyebrow">15-MINUTE RESEARCH GAUGE · USD PER TROY OUNCE</p>
+                <p class="eyebrow">AURUM · 15-MINUTE RESEARCH GAUGE · USD PER TROY OUNCE</p>
                 <h1 id="page-title">XAUUSD long / short gauge</h1>
                 <p class="lede">A signed six-factor score calculated by Quant Desk from completed 15-minute gold candles. The score is recalculated every minute from the latest stored bar; the Yahoo proxy sync is throttled to 10 minutes.</p>
             </div>
@@ -91,6 +91,16 @@
                         <p>This model is marked <strong>unvalidated research</strong>. Its score is not a chance of profit, and the GC=F proxy can differ from Pluang's contract and other XAUUSD feeds.</p>
                         <ul id="direction-gauge-components" class="gauge-components" aria-label="Score components"></ul>
                     </details>
+                    <details class="direction-gauge-method direction-gauge-readiness">
+                        <summary>AURUM research readiness and data coverage</summary>
+                        <p>The gauge currently reports a directional research score. These coverage limits define what that score can support:</p>
+                        <dl class="gauge-readiness-list">
+                            <div><dt>Price basis</dt><dd>Yahoo Finance 15-minute COMEX gold futures (<strong>GC=F</strong>) under the Pluang Commodities product identity; not a Pluang quote or OANDA price.</dd></div>
+                            <div><dt>Order flow</dt><dd>No trade-level aggressor side or order book is connected. The volume-delta factor is estimated from OHLCV candles and cannot establish absorption.</dd></div>
+                            <div><dt>Macro context</dt><dd>Dollar and yield indicators are shown separately on <a href="/macro">Macro indicators</a>; they do not enter this score.</dd></div>
+                            <div><dt>Validation</dt><dd>No gold-specific after-cost, untouched-holdout strategy result or calibrated probability is presented here.</dd></div>
+                        </dl>
+                    </details>
                     <p class="direction-gauge-recovery">If data is unavailable, retry after the market history service recovers. The score will remain blank until enough completed bars are available.</p>
                 </div>
             </div>
@@ -143,7 +153,7 @@
     </main>
 
     <footer class="site-footer">
-        <span>QUANT DESK · XAUUSD 15M RESEARCH GAUGE</span>
+        <span>QUANT DESK · AURUM XAUUSD 15M RESEARCH GAUGE</span>
         <a href="/">Return to dashboard</a>
     </footer>
     <script type="module" src="/web/scripts/xauusd-scalping.js"></script>
