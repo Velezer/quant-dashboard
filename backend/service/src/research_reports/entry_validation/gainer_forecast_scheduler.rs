@@ -8,7 +8,7 @@ use std::time::Duration;
 
 const FORECAST_CHECK_INTERVAL_SECONDS: u64 = 30;
 const FORECAST_CLOSE_GRACE_SECONDS: i64 = 5 * 60;
-const STOCKBIT_DAILY_DATA_GRACE_SECONDS: i64 = 14 * 60 * 60;
+const STOCKBIT_DAILY_DATA_GRACE_SECONDS: i64 = 8 * 60 * 60;
 const COVERAGE_RETRY_SECONDS: i64 = 60;
 const FORECAST_ERROR_RETRY_SECONDS: i64 = 15 * 60;
 const MAX_FORECAST_ATTEMPTS_PER_WINDOW: usize = 15;
@@ -291,6 +291,31 @@ fn refresh_waiting_coverage_retry(
     Ok(())
 }
 
+fn refresh_stockbit_first_attempt(
+    connection: &Connection,
+    scope: ForecastScope,
+    schedule: &mut ForecastSchedule,
+    now: i64,
+) -> Result<(), rusqlite::Error> {
+    if scope != ForecastScope::StockbitIdx
+        || schedule.status != "scheduled"
+        || schedule.attempt_count != 0
+        || stockbit_window_passed(schedule.forecast_cutoff, now)
+    {
+        return Ok(());
+    }
+    let first_attempt = first_attempt_at_for_scope(scope, schedule.forecast_cutoff);
+    if schedule.next_attempt_at > first_attempt {
+        schedule.next_attempt_at = if first_attempt <= now {
+            now
+        } else {
+            first_attempt
+        };
+        save_schedule(connection, schedule, now)?;
+    }
+    Ok(())
+}
+
 fn mark_attempt_started(
     connection: &Connection,
     schedule: &mut ForecastSchedule,
@@ -366,6 +391,8 @@ fn scheduled_forecast_tick_at(
     schedule = recover_interrupted_schedule(&connection, scope, schedule, now)
         .map_err(|error| error.to_string())?;
     schedule = requeue_empty_stockbit_universe(&connection, scope, schedule, now)
+        .map_err(|error| error.to_string())?;
+    refresh_stockbit_first_attempt(&connection, scope, &mut schedule, now)
         .map_err(|error| error.to_string())?;
     refresh_waiting_coverage_retry(&connection, &mut schedule, now)
         .map_err(|error| error.to_string())?;
