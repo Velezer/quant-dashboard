@@ -88,11 +88,21 @@ function renderGauge(payload) {
     gaugeSource.textContent = `${payload.reference_symbol || 'GC=F'} · ${payload.reference_provider || 'Yahoo Finance'} research proxy`;
 
     const series = payload.series || {};
-    const candleDate = nanosecondsToDate(payload.latest_completed_bar_time ?? series.last_ts);
+    const hasCompletedBarTime = Object.prototype.hasOwnProperty.call(payload, 'latest_completed_bar_time');
+    const hasCompletedBarAge = Object.prototype.hasOwnProperty.call(payload, 'latest_completed_bar_age_seconds');
+    const candleDate = nanosecondsToDate(hasCompletedBarTime ? payload.latest_completed_bar_time : series.last_ts);
     gaugeLastBar.textContent = formatWibTimestamp(candleDate);
     if (candleDate) gaugeLastBar.dateTime = candleDate.toISOString();
     else gaugeLastBar.removeAttribute('datetime');
-    gaugeAge.textContent = formatAge(series.age_seconds ?? series.market_data_age_seconds);
+    gaugeAge.textContent = formatAge(hasCompletedBarAge
+        ? payload.latest_completed_bar_age_seconds
+        : series.age_seconds ?? series.market_data_age_seconds);
+    const sourceIsStale = payload.data_status !== undefined
+        ? payload.data_status === 'stale'
+        : series.is_stale === true;
+    const sourceSyncFailed = payload.data_status !== undefined
+        ? payload.data_status === 'sync_error'
+        : Boolean(series.last_error);
 
     const checkedAt = nanosecondsToDate(payload.checked_at) || new Date();
     gaugeLastCheck.textContent = formatWibTimestamp(checkedAt);
@@ -100,10 +110,8 @@ function renderGauge(payload) {
 
     if (payload.status !== 'ok' || !payload.score) {
         clearScore();
-        const sourceIsStale = payload.data_status === 'stale' || series.is_stale === true;
-        const sourceSyncFailed = payload.data_status === 'sync_error';
         const sourceNote = sourceIsStale
-            ? ' The stored source data is stale.'
+            ? ' The latest completed score data is stale.'
             : sourceSyncFailed
                 ? ' The latest source refresh attempt failed.'
                 : '';
@@ -133,9 +141,9 @@ function renderGauge(payload) {
     gaugeNeedle.setAttribute('transform', `rotate(${rotation} 120 120)`);
     renderComponents(payload.score.components);
 
-    if (payload.data_status === 'stale' || series.is_stale === true) {
-        setGaugeState('stale', 'Calculated from the latest stored candle; the source data is stale.');
-    } else if (payload.data_status === 'sync_error') {
+    if (sourceIsStale) {
+        setGaugeState('stale', 'Calculated from the latest completed candle; that data is stale.');
+    } else if (sourceSyncFailed) {
         setGaugeState('sync_error', 'Score calculated from the stored candle, but the latest source refresh attempt failed.');
     } else {
         setGaugeState('current', 'Score calculated from the latest completed 15-minute candle.');
