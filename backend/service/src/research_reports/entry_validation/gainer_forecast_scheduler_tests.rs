@@ -76,7 +76,7 @@ fn stockbit_scans_use_jakarta_daily_windows_and_skip_sunday_and_monday_duplicate
         first_attempt_at_for_scope(scope, tuesday),
         tuesday + 8 * 60 * 60
     );
-    assert_eq!(next_window_attempt_at(scope, saturday), tuesday + 14 * 60 * 60);
+    assert_eq!(next_window_attempt_at(scope, saturday), tuesday + 8 * 60 * 60);
     assert!(!stockbit_window_passed(saturday, sunday + 8 * 60 * 60));
     assert!(!stockbit_window_passed(saturday, monday + 15 * 60 * 60));
     assert!(stockbit_window_passed(saturday, monday + 16 * 60 * 60));
