@@ -822,3 +822,34 @@
                 min-height: 220px !important;
             }
         }
+
+.xauusd-mobile-nav { display: none; }
+
+@media (max-width: 1180px) {
+    .xauusd-mobile-nav {
+        display: flex;
+        justify-content: flex-end;
+        padding: 8px 12px 0;
+    }
+
+    .xauusd-mobile-nav a {
+        display: inline-flex;
+        min-height: 40px;
+        align-items: center;
+        padding: 0 12px;
+        border: 1px solid #76623a;
+        border-radius: 7px;
+        background: #211d13;
+        color: #ead49c;
+        font-size: 13px;
+        font-weight: 650;
+        text-decoration: none;
+    }
+
+    .xauusd-mobile-nav a:hover,
+    .xauusd-mobile-nav a:focus-visible {
+        border-color: #d7b75f;
+        background: #302718;
+        color: #fff0c3;
+    }
+}

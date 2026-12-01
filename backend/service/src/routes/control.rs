@@ -301,6 +301,11 @@ pub(super) fn handle<'a>(request: RequestContext<'a>) -> Result<(), RequestConte
         return Ok(());
     }
 
+    if route == "/xauusd-scalping" && method == "GET" {
+        serve_static(stream, "frontend/dashboard/templates/xauusd-scalping.html");
+        return Ok(());
+    }
+
     if route == "/entry-validation" && method == "GET" {
         serve_static(stream, "frontend/dashboard/templates/entry-validation.html");
         return Ok(());
