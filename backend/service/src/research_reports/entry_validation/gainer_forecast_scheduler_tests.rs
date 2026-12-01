@@ -74,7 +74,7 @@ fn stockbit_scans_use_jakarta_daily_windows_and_skip_sunday_and_monday_duplicate
     assert_eq!(window_cutoff(scope, monday + 600), saturday);
     assert_eq!(
         first_attempt_at_for_scope(scope, tuesday),
-        tuesday + 14 * 60 * 60
+        tuesday + 8 * 60 * 60
     );
     assert_eq!(next_window_attempt_at(scope, saturday), tuesday + 14 * 60 * 60);
     assert!(!stockbit_window_passed(saturday, sunday + 8 * 60 * 60));
@@ -82,6 +82,23 @@ fn stockbit_scans_use_jakarta_daily_windows_and_skip_sunday_and_monday_duplicate
     assert!(stockbit_window_passed(saturday, monday + 16 * 60 * 60));
     assert!(!stockbit_window_passed(tuesday, tuesday + 15 * 60 * 60));
     assert!(stockbit_window_passed(tuesday, tuesday + 16 * 60 * 60));
+}
+
+#[test]
+fn pending_stockbit_window_is_migrated_to_the_earlier_first_scan() {
+    let connection = schedule_database();
+    let scope = ForecastScope::StockbitIdx;
+    let cutoff = local_day_start(2);
+    let now = cutoff + 12 * 60 * 60;
+    let mut saved = schedule(scope, cutoff, 0, 0);
+    saved.status = "scheduled".to_owned();
+    saved.next_attempt_at = cutoff + 14 * 60 * 60;
+    save_schedule(&connection, &saved, now).unwrap();
+
+    refresh_stockbit_first_attempt(&connection, scope, &mut saved, now).unwrap();
+
+    assert_eq!(saved.next_attempt_at, now);
+    assert_eq!(load_schedule(&connection, scope).unwrap().unwrap().next_attempt_at, now);
 }
 
 #[test]
