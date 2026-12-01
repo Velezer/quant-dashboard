@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="A one-minute TradingView long and short bias gauge for OANDA:XAUUSD, with its price chart for context.">
+    <meta name="description" content="An app-calculated 15-minute XAUUSD long and short research gauge using the registered GC=F proxy candles.">
     <meta name="color-scheme" content="dark">
     <title>XAUUSD scalping desk · Quant Desk</title>
     <link rel="stylesheet" href="/web/styles/xauusd-scalping.css">
@@ -25,49 +25,73 @@
     <main id="main" class="page-shell">
         <section class="hero" aria-labelledby="page-title">
             <div>
-                <p class="eyebrow">ONE-MINUTE BIAS · USD PER TROY OUNCE</p>
+                <p class="eyebrow">15-MINUTE RESEARCH GAUGE · USD PER TROY OUNCE</p>
                 <h1 id="page-title">XAUUSD long / short gauge</h1>
-                <p class="lede">See TradingView’s one-minute directional rating, with the OANDA price chart below for context.</p>
+                <p class="lede">A signed six-factor score calculated by Quant Desk from completed 15-minute gold candles. The score is recalculated every minute from the latest stored bar; the Yahoo proxy sync is throttled to 10 minutes.</p>
             </div>
-            <aside class="scope-callout" aria-label="Workspace scope">
-                <span class="scope-label">Indicator summary</span>
-                <p>This is a TradingView technical rating, not a validated XAUUSD scalping strategy or trade instruction.</p>
+            <aside class="scope-callout" aria-label="Data source and model status">
+                <span class="scope-label">Research proxy · Unvalidated</span>
+                <p>Pluang Commodities XAUUSD uses Yahoo Finance <strong>GC=F</strong> as its reference. This is not a Pluang quote or a trade instruction.</p>
             </aside>
         </section>
 
         <section class="panel direction-gauge-panel" aria-labelledby="direction-gauge-title">
             <div class="direction-gauge-heading">
                 <div>
-                    <p class="eyebrow">ONE-MINUTE DIRECTION CHECK</p>
+                    <p class="eyebrow">APP-CALCULATED · 15-MINUTE BARS</p>
                     <h2 id="direction-gauge-title">Long / short bias</h2>
-                    <p class="direction-gauge-intro">Read Buy or Strong Buy as a long bias, Sell or Strong Sell as a short bias, and Neutral as no directional bias. This is TradingView’s indicator summary, not a trade instruction.</p>
+                    <p class="direction-gauge-intro">Positive scores show a long bias, negative scores show a short bias, and scores near zero are neutral. The score is not a probability or a validated scalping strategy.</p>
                 </div>
                 <div class="direction-gauge-controls">
-                    <span class="symbol-pill">OANDA:XAUUSD · 1m</span>
+                    <span class="symbol-pill">XAUUSD · 15m</span>
                     <button class="gauge-refresh-button" id="refresh-direction-gauge" type="button">Refresh gauge</button>
                 </div>
             </div>
 
             <div class="direction-gauge-layout">
-                <div class="direction-gauge-frame" role="region" aria-label="TradingView one-minute XAUUSD technical rating">
-                    <div id="xauusd-technical-gauge" class="direction-gauge-embed" aria-busy="true">
-                        <p class="gauge-loading">Loading TradingView’s one-minute summary…</p>
+                <div class="direction-gauge-frame" aria-label="Calculated 15-minute direction gauge">
+                    <svg class="gauge-dial" viewBox="0 0 240 148" aria-hidden="true">
+                        <defs>
+                            <linearGradient id="gauge-spectrum" x1="0" y1="0" x2="1" y2="0">
+                                <stop offset="0%" stop-color="#d27565"></stop>
+                                <stop offset="48%" stop-color="#7d8997"></stop>
+                                <stop offset="52%" stop-color="#7d8997"></stop>
+                                <stop offset="100%" stop-color="#6dbb91"></stop>
+                            </linearGradient>
+                        </defs>
+                        <path class="gauge-track" d="M 20 120 A 100 100 0 0 0 220 120"></path>
+                        <path class="gauge-spectrum" d="M 20 120 A 100 100 0 0 0 220 120"></path>
+                        <g id="gauge-needle" transform="rotate(0 120 120)">
+                            <line x1="120" y1="120" x2="120" y2="39"></line>
+                        </g>
+                        <circle class="gauge-pivot" cx="120" cy="120" r="7"></circle>
+                    </svg>
+                    <div class="gauge-end-labels" aria-hidden="true"><span>SHORT</span><span>LONG</span></div>
+                    <div class="gauge-readout" aria-live="polite">
+                        <strong id="direction-gauge-bias">--</strong>
+                        <span id="direction-gauge-score">Waiting for score</span>
                     </div>
                 </div>
+
                 <div class="direction-gauge-details">
-                    <p id="direction-gauge-status" class="direction-gauge-status" role="status" aria-live="polite">Waiting for the TradingView gauge to load.</p>
+                    <div class="gauge-status-row">
+                        <p id="direction-gauge-status" class="direction-gauge-status" role="status" aria-live="polite">Loading the latest stored 15-minute candles…</p>
+                        <span id="direction-gauge-data-state" class="data-state" data-state="loading">LOADING</span>
+                    </div>
                     <dl class="direction-gauge-facts">
-                        <div><dt>Instrument</dt><dd>OANDA:XAUUSD</dd></div>
-                        <div><dt>Rating interval</dt><dd>1 minute</dd></div>
-                        <div><dt>Refresh requests</dt><dd>Every 60 seconds while this page is visible</dd></div>
-                        <div><dt>Last refresh request</dt><dd><time id="direction-gauge-last-request">Not requested yet</time></dd></div>
+                        <div><dt>Reference data</dt><dd id="direction-gauge-source">GC=F · Yahoo Finance</dd></div>
+                        <div><dt>Latest completed 15m bar</dt><dd><time id="direction-gauge-last-bar">Waiting for candles</time></dd></div>
+                        <div><dt>Bar age</dt><dd id="direction-gauge-age">—</dd></div>
+                        <div><dt>Last check</dt><dd><time id="direction-gauge-last-check">Not checked yet</time></dd></div>
                     </dl>
-                    <p class="direction-gauge-limit">The embedded widget does not expose its underlying market-data timestamp. The time above records when this page requested a refresh, not a verified quote time. Its OANDA feed may differ from your broker.</p>
+                    <p class="direction-gauge-limit">This page checks local history once a minute. The Yahoo research feed is throttled to a 10-minute sync interval, so several checks may use the same candle. A stale label means the latest stored candle is old.</p>
                     <details class="direction-gauge-method">
-                        <summary>How to read this rating</summary>
-                        <p>TradingView combines moving-average and oscillator conditions into an overall Buy, Neutral, or Sell rating. It is not a measured win probability or a backtested XAUUSD scalping strategy.</p>
+                        <summary>How the score is calculated</summary>
+                        <p>The app uses its existing six-factor signed combined score: Nadaraya–Watson envelope position, DSS Bressert, relative volume, an OHLCV volume-delta proxy, Markov regime, and lag-one return autocorrelation. Positive weighted totals are long; negative totals are short. Values inside −1 to +1 are neutral. The scale runs from −60 to +60, and at least 50 completed 15-minute candles are required.</p>
+                        <p>This model is marked <strong>unvalidated research</strong>. Its score is not a chance of profit, and the GC=F proxy can differ from Pluang's contract and other XAUUSD feeds.</p>
+                        <ul id="direction-gauge-components" class="gauge-components" aria-label="Score components"></ul>
                     </details>
-                    <p class="direction-gauge-recovery">If the gauge is blank, retry it or <a href="https://www.tradingview.com/symbols/XAUUSD/technicals/?exchange=OANDA" target="_blank" rel="noopener noreferrer">open OANDA:XAUUSD technicals on TradingView</a>.</p>
+                    <p class="direction-gauge-recovery">If data is unavailable, retry after the market history service recovers. The score will remain blank until enough completed bars are available.</p>
                 </div>
             </div>
         </section>
@@ -76,13 +100,13 @@
             <section class="panel chart-panel" aria-labelledby="chart-title">
                 <div class="panel-heading">
                     <div>
-                        <p class="eyebrow">MARKET CONTEXT</p>
-                        <h2 id="chart-title">One-minute XAUUSD chart</h2>
+                        <p class="eyebrow">SEPARATE MARKET REFERENCE</p>
+                        <h2 id="chart-title">TradingView OANDA:XAUUSD · 15m chart</h2>
                     </div>
-                    <span class="symbol-pill">OANDA:XAUUSD</span>
+                    <span class="symbol-pill">External chart</span>
                 </div>
-                <p class="chart-description">External TradingView OANDA chart; its indicative stream may differ from your broker’s quote. <a href="https://www.tradingview.com/symbols/OANDA-XAUUSD/" target="_blank" rel="noopener noreferrer">Open the chart if the embed is unavailable.</a></p>
-                <div class="chart-frame" role="region" aria-label="TradingView OANDA XAUUSD one-minute chart">
+                <p class="chart-description">This OANDA chart is for visual comparison only; it does not supply the gauge score and may differ from the Yahoo GC=F proxy. <a href="https://www.tradingview.com/symbols/OANDA-XAUUSD/" target="_blank" rel="noopener noreferrer">Open OANDA:XAUUSD on TradingView.</a></p>
+                <div class="chart-frame" role="region" aria-label="TradingView OANDA XAUUSD 15-minute chart">
                     <div class="tradingview-widget-container">
                         <div class="tradingview-widget-container__widget"></div>
                         <div class="tradingview-widget-copyright">
@@ -98,7 +122,7 @@
                             "hide_legend": false,
                             "hide_volume": true,
                             "hotlist": false,
-                            "interval": "1",
+                            "interval": "15",
                             "locale": "en",
                             "save_image": false,
                             "style": "1",
@@ -119,7 +143,7 @@
     </main>
 
     <footer class="site-footer">
-        <span>QUANT DESK · XAUUSD DIRECTION GAUGE</span>
+        <span>QUANT DESK · XAUUSD 15M RESEARCH GAUGE</span>
         <a href="/">Return to dashboard</a>
     </footer>
     <script type="module" src="/web/scripts/xauusd-scalping.js"></script>
