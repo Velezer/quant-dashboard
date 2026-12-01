@@ -75,6 +75,7 @@ Hourly candle sync selects active registered tickers across exchanges. Tokocrypt
 ## Trading and evidence rules
 
 - The dashboard presents plans and research evidence; it has no paper-trading or live-order workflow.
+- `/xauusd-scalping` is a manual XAUUSD workspace with a TradingView OANDA chart and a browser-only risk-size scenario calculator. Its indicative 1m chart is separate from the Pluang Commodities 15m research signal, which uses Yahoo `GC=F` futures candles. The page does not save inputs or create orders; verify broker prices, contract size, and costs.
 - Research-only models remain marked unvalidated. A price inside an entry zone does not make a plan an order instruction.
 - Use the per-ticker [entry validation page](/entry-validation) to backtest the current NWE-led and DSS-led scoring models before sizing research. See the [validation protocol](docs/entry-validation.md) for the held-out evidence and limitations.
 - Historical claims retain their symbol, asset class, strategy, data window, and validation status. Win rate or total P&L is not a substitute for CAGR.
