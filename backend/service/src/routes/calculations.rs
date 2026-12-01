@@ -1,6 +1,43 @@
 use super::{api_error, parse_query, respond, respond_no_store, RequestContext};
 use crate::*;
 
+fn completed_gauge_candles(candles: &[Candle], current_time_ns: i64) -> Vec<&Candle> {
+    candles
+        .iter()
+        .filter(|bar| {
+            bar.time
+                .saturating_add(15 * quant_core::SECONDS_PER_MINUTE * NANOS_PER_SECOND)
+                <= current_time_ns
+        })
+        .collect()
+}
+
+fn completed_gauge_age_seconds(
+    completed_candles: &[&Candle],
+    current_time_ns: i64,
+) -> Option<i64> {
+    completed_candles.last().map(|bar| {
+        current_time_ns
+            .saturating_sub(bar.time)
+            .max(0)
+            / NANOS_PER_SECOND
+    })
+}
+
+fn completed_gauge_data_is_stale(
+    age_seconds: Option<i64>,
+    storage_symbol: &str,
+    timeframe: &str,
+) -> bool {
+    age_seconds.map_or(true, |age| {
+        age > freshness_threshold_seconds(storage_symbol, timeframe)
+    })
+}
+
+#[cfg(test)]
+#[path = "calculations_xauusd_gauge_tests.rs"]
+mod xauusd_gauge_tests;
+
 pub(super) fn load_calculation_chart_history(
     connection: &rusqlite::Connection,
     storage_symbol: &str,
@@ -447,14 +484,7 @@ pub(super) fn handle<'a>(request: RequestContext<'a>) -> Result<(), RequestConte
     if route == "/api/compute/xauusd-gauge" {
         let minimum_history_bars = quant_core::ENTRY_SCORE_MINIMUM_HISTORY_BARS;
         let current_time_ns = (now_secs() as i64).saturating_mul(NANOS_PER_SECOND);
-        let completed_candles = candles
-            .iter()
-            .filter(|bar| {
-                bar.time
-                    .saturating_add(15 * quant_core::SECONDS_PER_MINUTE * NANOS_PER_SECOND)
-                    <= current_time_ns
-            })
-            .collect::<Vec<_>>();
+        let completed_candles = completed_gauge_candles(&candles, current_time_ns);
         let bars = completed_candles
             .iter()
             .map(|candle| StrategyBar {
@@ -516,7 +546,14 @@ pub(super) fn handle<'a>(request: RequestContext<'a>) -> Result<(), RequestConte
         let source_sync_failed = freshness["last_error"]
             .as_str()
             .is_some_and(|message| !message.trim().is_empty());
-        let data_status = if freshness["is_stale"] == true {
+        let latest_completed_bar_age_seconds =
+            completed_gauge_age_seconds(&completed_candles, current_time_ns);
+        let completed_data_is_stale = completed_gauge_data_is_stale(
+            latest_completed_bar_age_seconds,
+            &storage_symbol,
+            &query.timeframe,
+        );
+        let data_status = if completed_data_is_stale {
             "stale"
         } else if source_sync_failed {
             "sync_error"
@@ -547,6 +584,7 @@ pub(super) fn handle<'a>(request: RequestContext<'a>) -> Result<(), RequestConte
                 },
                 "score": score_json,
                 "bars_used": bars.len(),
+                "latest_completed_bar_age_seconds": latest_completed_bar_age_seconds,
                 "latest_completed_bar_time": completed_candles.last().map(|bar| {
                     bar.time.saturating_add(
                         15 * quant_core::SECONDS_PER_MINUTE * NANOS_PER_SECOND,

@@ -84,7 +84,7 @@
                         <div><dt>Bar age</dt><dd id="direction-gauge-age">—</dd></div>
                         <div><dt>Last check</dt><dd><time id="direction-gauge-last-check">Not checked yet</time></dd></div>
                     </dl>
-                    <p class="direction-gauge-limit">This page checks local history once a minute. The Yahoo research feed is throttled to a 10-minute sync interval, so several checks may use the same candle. A stale label means the latest stored candle is old.</p>
+                    <p class="direction-gauge-limit">This page checks local history once a minute. The Yahoo research feed is throttled to a 10-minute sync interval, so several checks may use the same candle. A stale label means the latest completed candle used for the score is old.</p>
                     <details class="direction-gauge-method">
                         <summary>How the score is calculated</summary>
                         <p>The app uses its existing six-factor signed combined score: Nadaraya–Watson envelope position, DSS Bressert, relative volume, an OHLCV volume-delta proxy, Markov regime, and lag-one return autocorrelation. Positive weighted totals are long; negative totals are short. Values inside −1 to +1 are neutral. The scale runs from −60 to +60, and at least 50 completed 15-minute candles are required.</p>

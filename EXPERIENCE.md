@@ -158,7 +158,9 @@ lesson only when it will improve future tasks.
   Its Yahoo `GC=F` candles are a research proxy, not a Pluang or OANDA quote.
   The page can reread local history every 60 seconds, but the source refresh is
   slower; show the latest completed bar, source age, stale/unavailable states,
-  and keep the separate OANDA chart clearly out of the score's data path.
+  and base that age and status on the latest completed bar used for the score,
+  even when a newer forming candle is stored. Keep the separate OANDA chart
+  clearly out of the score's data path.
 - The candlestick canvas separates its price plot from the volume pane.
   Clip price overlays to the visible plot bounds: vertical zoom can move an
   indicator band out of view, and an unclipped band can bleed into volume.
