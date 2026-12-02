@@ -567,7 +567,6 @@ pub(super) fn handle<'a>(request: RequestContext<'a>) -> Result<(), RequestConte
         && route != "/api/compute/chart-bundle"
         && route != "/api/compute/indicators"
         && route != "/api/compute/signals"
-        && route != "/api/compute/xauusd-gauge"
         && route != "/api/compute/markov"
         && route != "/api/compute/liquidity-risk"
         && route != "/api/compute/risk"
