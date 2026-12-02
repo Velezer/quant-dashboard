@@ -227,6 +227,7 @@ export function normalizeGainerForecast(payload, scopeId = 'tokocrypto_spot') {
             status: 'SCHEDULED',
             candidates: [],
             provisional_candidate: null,
+            other_provisional_candidates: [],
             model: payload.model,
             model_description: payload.model_description,
             schedule,
@@ -271,8 +272,30 @@ export function normalizeGainerForecast(payload, scopeId = 'tokocrypto_spot') {
     const provisionalCandidate = payload.provisional_candidate === undefined || payload.provisional_candidate === null
         ? null
         : normalizeCandidate(payload.provisional_candidate, scope);
-    if (payload.status === 'READY' && provisionalCandidate !== null) {
-        throw new Error('A full-coverage forecast cannot include a provisional candidate.');
+    const rawOtherProvisionalCandidates = payload.other_provisional_candidates ?? [];
+    if (!Array.isArray(rawOtherProvisionalCandidates)
+        || rawOtherProvisionalCandidates.length > SHORTLIST_LIMIT - 1) {
+        throw new Error('The forecast response has an invalid provisional shortlist.');
+    }
+    const otherProvisionalCandidates = rawOtherProvisionalCandidates
+        .map(candidate => normalizeCandidate(candidate, scope));
+    if (payload.status === 'READY'
+        && (provisionalCandidate !== null || otherProvisionalCandidates.length > 0)) {
+        throw new Error('A full-coverage forecast cannot include provisional candidates.');
+    }
+    if (payload.status !== 'INSUFFICIENT_COVERAGE' && otherProvisionalCandidates.length > 0) {
+        throw new Error('Only a partial-coverage forecast can include provisional projections.');
+    }
+    if (otherProvisionalCandidates.length > 0 && provisionalCandidate === null) {
+        throw new Error('The provisional shortlist is missing its top-ranked candidate.');
+    }
+    const provisionalRanking = provisionalCandidate
+        ? [provisionalCandidate, ...otherProvisionalCandidates]
+        : [];
+    for (let index = 1; index < provisionalRanking.length; index += 1) {
+        if (provisionalRanking[index - 1].forecast_return_pct < provisionalRanking[index].forecast_return_pct) {
+            throw new Error('The provisional projections are not ranked by projected return.');
+        }
     }
     const excludedCounts = {};
     for (const [field] of OPTIONAL_COVERAGE_COUNTS) {
@@ -291,6 +314,7 @@ export function normalizeGainerForecast(payload, scopeId = 'tokocrypto_spot') {
         candidates,
         candidate_count: candidates.length,
         provisional_candidate: provisionalCandidate,
+        other_provisional_candidates: otherProvisionalCandidates,
         model: payload.model.trim(),
         model_description: payload.model_description.trim(),
         forecast_target: payload.forecast_target,
@@ -433,7 +457,7 @@ export function initializeGainerForecast(doc = document) {
                     + (payload.status === 'READY'
                         ? '. Its last ticker remains visible as a stale research reference.'
                         : payload.provisional_candidate
-                            ? '. Its provisional top ticker remains visible as a stale partial-coverage reference.'
+                            ? '. Its provisional ranking remains visible as a stale partial-coverage reference.'
                         : '. No current ticker is available until a covered scan is ready.')
                     + nextScanMessage(payload.schedule, 'Next scheduled scan'),
             };
@@ -453,6 +477,10 @@ export function initializeGainerForecast(doc = document) {
             const more = Math.max(0, payload.minimum_forecasted_count - payload.forecasted_count);
             const need = more ? ' ' + more.toLocaleString('en-US') + ' more instruments need current history.' : '';
             const provisional = payload.provisional_candidate;
+            const additionalRanks = payload.other_provisional_candidates.length > 0
+                ? ' Showing ' + payload.other_provisional_candidates.length.toLocaleString('en-US')
+                    + ' other ranked projections from the covered subset.'
+                : '';
             const retry = nextScanMessage(
                 payload.schedule,
                 payload.schedule.status === 'waiting_for_coverage' ? 'Coverage retry' : 'Next scheduled scan',
@@ -463,7 +491,8 @@ export function initializeGainerForecast(doc = document) {
                 message: provisional
                     ? 'Showing ' + candidateName(provisional) + ' (' + formatForecastReturn(provisional.forecast_return_pct)
                         + ') as the highest projection among ' + payload.forecasted_count.toLocaleString('en-US')
-                        + ' instruments with current history. This is partial coverage, not a full-market winner.' + need + retry
+                        + ' instruments with current history.' + additionalRanks
+                        + ' This is partial coverage, not a full-market winner.' + need + retry
                     : 'Coverage is below the service minimum and no instrument has usable current history yet.' + need + retry,
             };
         }
@@ -521,7 +550,11 @@ export function initializeGainerForecast(doc = document) {
                 additional.toLocaleString('en-US') + ' more instruments need current profile history before full-market coverage is met.'));
             if (payload.provisional_candidate) {
                 host.append(element('p', 'gainer-forecast-exclusions',
-                    'The provisional ticker ranks only the instruments with usable current history and may not be the full-market leader.'));
+                    'The provisional list ranks only instruments with usable current history and may not include the full-market leader.'));
+                if (payload.other_provisional_candidates.length > 0) {
+                    host.append(element('p', 'gainer-forecast-exclusions',
+                        'Only the provisional top pick is retained in outcome tracking; the other partial-coverage ranks are display-only.'));
+                }
             }
         }
         const exclusions = OPTIONAL_COVERAGE_COUNTS
@@ -607,6 +640,33 @@ export function initializeGainerForecast(doc = document) {
         host.append(section);
     }
 
+    function appendRankedShortlist(host, candidates, scope, title) {
+        const shortlist = element('section', 'gainer-forecast-shortlist');
+        shortlist.append(element('h4', '', title));
+        if (!candidates.length) {
+            shortlist.append(element('p', 'gainer-forecast-empty', 'No additional ticker is shown in this shortlist.'));
+            host.append(shortlist);
+            return;
+        }
+        const list = element('ol');
+        list.setAttribute('start', '2');
+        for (const rowCandidate of candidates) {
+            const row = element('li');
+            const line = element('div');
+            line.append(element('strong', '', candidateName(rowCandidate)), element('span', '', formatForecastReturn(rowCandidate.forecast_return_pct)));
+            row.append(line);
+            const details = [];
+            if (rowCandidate.quote_currency) details.push('Quote ' + rowCandidate.quote_currency);
+            details.push(sourceName(rowCandidate));
+            details.push(scope.priceBasis === 'yahoo_unadjusted' ? 'Unadjusted close' : 'Venue native');
+            if (rowCandidate.instrument_id) details.push(rowCandidate.instrument_id);
+            row.append(element('small', '', details.join(' · ')));
+            list.append(row);
+        }
+        shortlist.append(list);
+        host.append(shortlist);
+    }
+
     function appendCandidates(payload, host, expired) {
         const scope = scopeConfig(payload);
         if (payload.status === 'SCHEDULED') return;
@@ -630,7 +690,19 @@ export function initializeGainerForecast(doc = document) {
             topCard.append(element('strong', 'gainer-forecast-return', formatForecastReturn(top.forecast_return_pct)));
             appendCandidateMeta(topCard, top);
             appendResearchPlan(topCard, top);
-            host.append(topCard);
+            if (payload.other_provisional_candidates.length > 0) {
+                const grid = element('div', 'gainer-forecast-candidate-grid');
+                grid.append(topCard);
+                appendRankedShortlist(
+                    grid,
+                    payload.other_provisional_candidates,
+                    scope,
+                    expired ? 'Other stale provisional projections' : 'Other provisional projections',
+                );
+                host.append(grid);
+            } else {
+                host.append(topCard);
+            }
             return;
         }
         if (payload.status !== 'READY' || !payload.candidates.length) {
@@ -650,30 +722,8 @@ export function initializeGainerForecast(doc = document) {
         appendCandidateMeta(topCard, top);
         appendResearchPlan(topCard, top);
         grid.append(topCard);
-
-        const shortlist = element('section', 'gainer-forecast-shortlist');
-        shortlist.append(element('h4', '', expired ? 'Other stale projections' : 'Other ranked projections'));
         const remaining = payload.candidates.slice(1, SHORTLIST_LIMIT);
-        if (!remaining.length) {
-            shortlist.append(element('p', 'gainer-forecast-empty', 'No additional ticker is shown in this shortlist.'));
-        } else {
-            const list = element('ol');
-            for (const rowCandidate of remaining) {
-                const row = element('li');
-                const line = element('div');
-                line.append(element('strong', '', candidateName(rowCandidate)), element('span', '', formatForecastReturn(rowCandidate.forecast_return_pct)));
-                row.append(line);
-                const details = [];
-                if (rowCandidate.quote_currency) details.push('Quote ' + rowCandidate.quote_currency);
-                details.push(sourceName(rowCandidate));
-                details.push(scope.priceBasis === 'yahoo_unadjusted' ? 'Unadjusted close' : 'Venue native');
-                if (rowCandidate.instrument_id) details.push(rowCandidate.instrument_id);
-                row.append(element('small', '', details.join(' · ')));
-                list.append(row);
-            }
-            shortlist.append(list);
-        }
-        grid.append(shortlist);
+        appendRankedShortlist(grid, remaining, scope, expired ? 'Other stale projections' : 'Other ranked projections');
         host.append(grid);
     }
 

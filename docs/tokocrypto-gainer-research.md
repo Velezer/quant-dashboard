@@ -136,9 +136,13 @@ independent universe, protocol, data source, schedule and outcome history.
 
 Tokocrypto scans after each aligned 4h close. It uses seven contiguous 4h
 buckets assembled from exact native 1h candles and projects the previous 24h
-close-to-close return into the next 24h. Its top-five positive projections are
-withheld unless at least 80% of eligible pairs and at least 10 pairs have fresh,
-contiguous history. Tokenized stocks are excluded by exact product/category.
+close-to-close return into the next 24h. When at least 80% of eligible pairs
+and at least 10 pairs have fresh, contiguous history, the page shows the top
+five projections, including zero or negative returns. When coverage is short,
+it shows the top five among instruments with usable current history as a
+provisional subset; the subset is not a full-market ranking, and only its top
+pick is retained in outcome tracking while the other partial ranks are
+display-only. Tokenized stocks are excluded by exact product/category.
 
 Stockbit scans at 14:00 WIB from active, verified `stockbit_regular` IDX
 listings, after the bounded daily history refresh has had time to run and before
