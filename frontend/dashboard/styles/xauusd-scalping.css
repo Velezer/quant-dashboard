@@ -113,59 +113,6 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid 
 .panel-heading .eyebrow { margin-bottom: 5px; }
 .panel-heading h2 { margin: 0; font-size: 21px; font-weight: 620; letter-spacing: -.02em; line-height: 1.25; }
 .symbol-pill { flex: 0 0 auto; display: inline-flex; align-items: center; min-height: 30px; padding: 4px 9px; border: 1px solid #57482a; border-radius: 6px; background: rgba(49, 40, 21, .55); color: #f0d48e; font: 600 12px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace; }
-.direction-gauge-panel { margin-bottom: 18px; padding: 20px; }
-.direction-gauge-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
-.direction-gauge-heading .eyebrow { margin-bottom: 5px; }
-.direction-gauge-heading h2 { margin: 0; font-size: 22px; font-weight: 620; letter-spacing: -.025em; line-height: 1.25; }
-.direction-gauge-intro { max-width: 800px; margin: 8px 0 0; color: var(--muted); font-size: 14px; line-height: 1.55; }
-.direction-gauge-controls { display: flex; align-items: center; gap: 9px; flex: 0 0 auto; }
-.gauge-refresh-button { min-height: 40px; padding: 0 13px; border: 1px solid #42546a; border-radius: 7px; background: #101b29; color: var(--text); font: inherit; font-size: 13px; font-weight: 650; line-height: 1.3; cursor: pointer; }
-.gauge-refresh-button:hover { border-color: #9c8044; background: #211d13; color: #f2d790; }
-.gauge-refresh-button:disabled { opacity: .62; cursor: progress; }
-.direction-gauge-layout { display: grid; grid-template-columns: minmax(290px, .55fr) minmax(0, 1fr); align-items: center; gap: 22px; margin-top: 16px; }
-.direction-gauge-frame { min-width: 0; min-height: 278px; padding: 12px 16px 14px; border: 1px solid #202d3d; border-radius: 8px; background: radial-gradient(ellipse at 50% 78%, rgba(39, 54, 69, .45), transparent 66%), #0a111b; }
-.gauge-dial { display: block; width: min(100%, 340px); height: 154px; margin: 0 auto -3px; overflow: visible; }
-.gauge-track, .gauge-spectrum { fill: none; stroke-width: 13; stroke-linecap: round; }
-.gauge-track { stroke: #263547; }
-.gauge-spectrum { stroke: url(#gauge-spectrum); }
-#gauge-needle { transition: transform 420ms cubic-bezier(.2, .75, .25, 1); }
-#gauge-needle line { stroke: #f1f5f9; stroke-width: 3; stroke-linecap: round; filter: drop-shadow(0 0 5px rgba(231, 190, 99, .58)); }
-.gauge-pivot { fill: #e7be63; stroke: #101923; stroke-width: 3; }
-.gauge-end-labels { display: flex; justify-content: space-between; max-width: 286px; margin: -1px auto 0; color: var(--subtle); font-size: 10px; font-weight: 750; letter-spacing: .12em; }
-.gauge-readout { display: grid; justify-items: center; gap: 0; margin-top: 2px; line-height: 1.25; }
-.gauge-readout strong { color: #d8e0e8; font-size: 22px; letter-spacing: .04em; }
-.gauge-readout strong[data-direction="long"] { color: #79c69c; }
-.gauge-readout strong[data-direction="short"] { color: #e38b7b; }
-.gauge-readout span { color: #aebaca; font: 600 13px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; }
-.direction-gauge-details { min-width: 0; }
-.gauge-status-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.direction-gauge-status { min-height: 24px; margin: 0 0 9px; color: #c3d3e5; font-size: 13px; line-height: 1.5; }
-.direction-gauge-status[data-state="stale"], .direction-gauge-status[data-state="insufficient"] { color: #f0d48e; }
-.direction-gauge-status[data-state="sync_error"] { color: #f0d48e; }
-.direction-gauge-status[data-state="unavailable"], .direction-gauge-status[data-state="error"] { color: #ffc2b7; }
-.data-state { flex: 0 0 auto; display: inline-flex; align-items: center; min-height: 23px; padding: 1px 8px; border: 1px solid #42546a; border-radius: 999px; color: #c8d3df; font-size: 10px; font-weight: 800; letter-spacing: .08em; line-height: 1.2; }
-.data-state[data-state="current"] { border-color: #396750; background: rgba(44, 96, 67, .19); color: #9cdbb5; }
-.data-state[data-state="stale"], .data-state[data-state="insufficient"], .data-state[data-state="sync_error"] { border-color: #806b3b; background: rgba(93, 72, 27, .2); color: #f1d895; }
-.data-state[data-state="unavailable"], .data-state[data-state="error"] { border-color: #75453e; background: rgba(111, 48, 39, .2); color: #ffc2b7; }
-.direction-gauge-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; }
-.direction-gauge-facts > div { min-width: 0; padding: 9px 10px; border: 1px solid var(--line-soft); border-radius: 6px; background: rgba(7, 13, 21, .56); }
-.direction-gauge-facts dt { color: var(--muted); font-size: 11px; line-height: 1.35; }
-.direction-gauge-facts dd { margin: 4px 0 0; color: #edf2f8; font-size: 13px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
-.direction-gauge-limit, .direction-gauge-recovery { margin: 10px 0 0; color: var(--subtle); font-size: 12px; line-height: 1.55; }
-.direction-gauge-method { margin-top: 9px; color: #c2cfdd; font-size: 12px; }
-.direction-gauge-method summary { width: fit-content; color: #d4bd83; cursor: pointer; font-weight: 650; text-underline-offset: 3px; }
-.direction-gauge-method p { margin: 6px 0 0; line-height: 1.55; }
-.gauge-readiness-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin: 9px 0 0; }
-.gauge-readiness-list > div { min-width: 0; padding: 8px 9px; border: 1px solid var(--line-soft); border-radius: 6px; background: rgba(7, 13, 21, .42); }
-.gauge-readiness-list dt { color: #d6dfea; font-size: 11px; font-weight: 700; }
-.gauge-readiness-list dd { margin: 3px 0 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
-.gauge-readiness-list a { font-weight: 650; }
-.gauge-components { display: grid; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; }
-.gauge-components li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; padding: 7px 9px; border: 1px solid var(--line-soft); border-radius: 6px; background: rgba(7, 13, 21, .42); }
-.gauge-components li span { color: #d6dfea; font-size: 12px; }
-.gauge-components li strong { color: #f0d48e; font: 700 12px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; }
-.gauge-components li small { grid-column: 1 / -1; color: var(--subtle); font-size: 10px; line-height: 1.3; text-transform: capitalize; }
-.direction-gauge-recovery a { font-weight: 650; }
 .chart-description { margin: 9px 0 13px; color: var(--muted); font-size: 14px; line-height: 1.55; }
 .chart-frame { height: clamp(470px, 68vh, 690px); min-height: 470px; overflow: hidden; border: 1px solid #202d3d; border-radius: 8px; background: #0a111b; }
 .tradingview-widget-container, .tradingview-widget-container__widget { width: 100%; height: 100%; }
@@ -219,11 +166,6 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid 
     .hero h1 { font-size: 38px; }
     .lede { font-size: 16px; }
     .scope-callout { padding: 12px 13px; }
-    .direction-gauge-panel { margin-bottom: 12px; padding: 15px; }
-    .direction-gauge-heading { flex-direction: column; gap: 12px; }
-    .direction-gauge-controls { width: 100%; justify-content: space-between; flex-wrap: wrap; }
-    .direction-gauge-layout { grid-template-columns: minmax(0, 1fr); gap: 13px; margin-top: 13px; }
-    .direction-gauge-frame { min-height: 274px; }
     .workspace-grid { gap: 12px; }
     .chart-panel { padding: 14px; }
     .chart-frame { height: 520px; min-height: 440px; }
@@ -235,13 +177,6 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid 
 }
 
 @media (max-width: 520px) {
-    .direction-gauge-panel { padding: 13px; }
-    .direction-gauge-controls { align-items: flex-start; flex-direction: column; }
-    .gauge-refresh-button { width: 100%; }
-    .direction-gauge-frame { min-height: 274px; padding-right: 10px; padding-left: 10px; }
-    .gauge-status-row { flex-direction: column-reverse; gap: 5px; }
-    .direction-gauge-facts { grid-template-columns: minmax(0, 1fr); }
-    .gauge-readiness-list { grid-template-columns: minmax(0, 1fr); }
     .aurum-research-heading { flex-direction: column; gap: 9px; }
     .aurum-research-heading h2 { font-size: 22px; }
     .aurum-stage-grid, .aurum-literature-grid { grid-template-columns: minmax(0, 1fr); }

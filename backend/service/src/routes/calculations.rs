@@ -1,42 +1,5 @@
-use super::{api_error, parse_query, respond, respond_no_store, RequestContext};
+use super::{api_error, parse_query, respond, RequestContext};
 use crate::*;
-
-fn completed_gauge_candles(candles: &[Candle], current_time_ns: i64) -> Vec<&Candle> {
-    candles
-        .iter()
-        .filter(|bar| {
-            bar.time
-                .saturating_add(15 * quant_core::SECONDS_PER_MINUTE * NANOS_PER_SECOND)
-                <= current_time_ns
-        })
-        .collect()
-}
-
-fn completed_gauge_age_seconds(
-    completed_candles: &[&Candle],
-    current_time_ns: i64,
-) -> Option<i64> {
-    completed_candles.last().map(|bar| {
-        current_time_ns
-            .saturating_sub(bar.time)
-            .max(0)
-            / NANOS_PER_SECOND
-    })
-}
-
-fn completed_gauge_data_is_stale(
-    age_seconds: Option<i64>,
-    storage_symbol: &str,
-    timeframe: &str,
-) -> bool {
-    age_seconds.map_or(true, |age| {
-        age > freshness_threshold_seconds(storage_symbol, timeframe)
-    })
-}
-
-#[cfg(test)]
-#[path = "calculations_xauusd_gauge_tests.rs"]
-mod xauusd_gauge_tests;
 
 pub(super) fn load_calculation_chart_history(
     connection: &rusqlite::Connection,
@@ -133,21 +96,6 @@ pub(super) fn handle<'a>(request: RequestContext<'a>) -> Result<(), RequestConte
         ..
     } = request;
     let query = parse_query(path);
-    if route == "/api/compute/xauusd-gauge"
-        && (query.symbol != "XAUUSD"
-            || !query.venue.eq_ignore_ascii_case("pluang")
-            || query.product_id != "pluang_commodities"
-            || query.storage_symbol != "XAUUSD-USD"
-            || query.asset_class != "commodity_derivative"
-            || query.timeframe != "15m")
-    {
-        api_error(
-            stream,
-            "400 Bad Request",
-            "the XAUUSD gauge requires the registered Pluang Commodities 15m research series",
-        );
-        return Ok(());
-    }
     if route == "/api/compute/risk" {
         let (entry_price, stop_loss) = match (query.entry_price, query.stop_loss) {
             (Some(entry), Some(stop)) if entry > 0.0 && stop > 0.0 => (entry, stop),
@@ -263,10 +211,6 @@ pub(super) fn handle<'a>(request: RequestContext<'a>) -> Result<(), RequestConte
         .max(if is_daily_tsmom { 253 } else { 0 }) as i64;
     let load_limit = if route == "/api/chart/candles" || route == "/api/compute/indicators" {
         MAX_CANDLES
-    } else if route == "/api/compute/xauusd-gauge" {
-        query
-            .limit
-            .clamp(quant_core::ENTRY_SCORE_MINIMUM_HISTORY_BARS as i64, 500)
     } else if route == "/api/compute/signals" {
         query
             .limit
@@ -441,12 +385,7 @@ pub(super) fn handle<'a>(request: RequestContext<'a>) -> Result<(), RequestConte
         attach_dss(&mut candles, &query.dss);
         indicator_settings.attach(&mut candles);
     }
-    let response_limit = if route == "/api/compute/xauusd-gauge" {
-        load_limit
-    } else {
-        query.limit
-    };
-    trim_candles(&mut candles, response_limit);
+    trim_candles(&mut candles, query.limit);
 
     if route == "/api/chart/candles" && candles.len() < MIN_CHART_CANDLES {
         let mut response = freshness;
@@ -474,134 +413,6 @@ pub(super) fn handle<'a>(request: RequestContext<'a>) -> Result<(), RequestConte
                 "series": response,
                 "count": candles.len(),
                 "candles": super::chart_market_bars(&candles),
-            }))
-            .unwrap_or_default(),
-            "200 OK",
-        );
-        return Ok(());
-    }
-
-    if route == "/api/compute/xauusd-gauge" {
-        let minimum_history_bars = quant_core::ENTRY_SCORE_MINIMUM_HISTORY_BARS;
-        let current_time_ns = (now_secs() as i64).saturating_mul(NANOS_PER_SECOND);
-        let completed_candles = completed_gauge_candles(&candles, current_time_ns);
-        let bars = completed_candles
-            .iter()
-            .map(|candle| StrategyBar {
-                time: candle.time,
-                open: candle.open,
-                high: candle.high,
-                low: candle.low,
-                close: candle.close,
-                volume: candle.volume,
-            })
-            .collect::<Vec<_>>();
-        let score = if bars.len() >= minimum_history_bars {
-            quant_core::combined_entry_score(&bars, quant_core::FOUR_INDICATOR_EQUAL_WEIGHTS)
-                .filter(|score| score.total_score.is_finite())
-        } else {
-            None
-        };
-        let components = score.as_ref().map(|score| {
-            score
-                .components
-                .iter()
-                .map(|component| {
-                    serde_json::json!({
-                        "indicator": component.indicator,
-                        "state": component.state,
-                        "points": component.points,
-                        "weight_points": component.weight_points,
-                        "weighted_points": component.weighted_points,
-                        "value": component.value,
-                    })
-                })
-                .collect::<Vec<_>>()
-        });
-        let direction = score.as_ref().map_or("NEUTRAL", |score| {
-            quant_core::entry_score_direction(
-                score.total_score,
-                quant_core::SIX_INDICATOR_MINIMUM_SCORE_OUT_OF_60,
-                true,
-            )
-            .unwrap_or("NEUTRAL")
-        });
-        let score_json = score.as_ref().map(|score| {
-            serde_json::json!({
-                "value": score.total_score,
-                "minimum_directional_score": quant_core::SIX_INDICATOR_MINIMUM_SCORE_OUT_OF_60,
-                "scale_min": -quant_core::SIX_INDICATOR_SCORE_SCALE_MAX,
-                "scale_max": quant_core::SIX_INDICATOR_SCORE_SCALE_MAX,
-                "direction": direction,
-                "components": components,
-            })
-        });
-        let status = if score.is_some() {
-            "ok"
-        } else if bars.len() < minimum_history_bars && !completed_candles.is_empty() {
-            "insufficient_data"
-        } else {
-            "unavailable"
-        };
-        let source_sync_failed = freshness["last_error"]
-            .as_str()
-            .is_some_and(|message| !message.trim().is_empty());
-        let latest_completed_bar_age_seconds =
-            completed_gauge_age_seconds(&completed_candles, current_time_ns);
-        let completed_data_is_stale = completed_gauge_data_is_stale(
-            latest_completed_bar_age_seconds,
-            &storage_symbol,
-            &query.timeframe,
-        );
-        let data_status = if completed_data_is_stale {
-            "stale"
-        } else if source_sync_failed {
-            "sync_error"
-        } else {
-            "current"
-        };
-        respond_no_store(
-            stream,
-            crate::wire::encode(&serde_json::json!({
-                "service": "rust_quant_engine",
-                "version": SERVICE_VERSION,
-                "status": status,
-                "data_status": data_status,
-                "symbol": query.symbol,
-                "timeframe": query.timeframe,
-                "storage_mode": "sqlite_local_history",
-                "instrument": "Pluang Commodities XAUUSD",
-                "reference_symbol": "GC=F",
-                "reference_provider": "Yahoo Finance",
-                "reference_type": "research_proxy",
-                "validation_status": "UNVALIDATED",
-                "model": {
-                    "id": quant_core::ENTRY_SCORE_MODEL_ID,
-                    "minimum_history_bars": minimum_history_bars,
-                    "score_scale_min": -quant_core::SIX_INDICATOR_SCORE_SCALE_MAX,
-                    "score_scale_max": quant_core::SIX_INDICATOR_SCORE_SCALE_MAX,
-                    "minimum_directional_score": quant_core::SIX_INDICATOR_MINIMUM_SCORE_OUT_OF_60,
-                },
-                "score": score_json,
-                "bars_used": bars.len(),
-                "latest_completed_bar_age_seconds": latest_completed_bar_age_seconds,
-                "latest_completed_bar_time": completed_candles.last().map(|bar| {
-                    bar.time.saturating_add(
-                        15 * quant_core::SECONDS_PER_MINUTE * NANOS_PER_SECOND,
-                    )
-                }),
-                "latest_price": completed_candles.last().map(|bar| bar.close),
-                "series": freshness,
-                "checked_at": current_time_ns,
-                "warning": if status == "unavailable" && completed_candles.is_empty() {
-                    Some("No completed 15-minute GC=F research candles are available yet.")
-                } else if status == "insufficient_data" {
-                    Some("At least 50 completed 15-minute candles are required for this score.")
-                } else if status == "unavailable" {
-                    Some("The combined score could not be calculated from the stored candles.")
-                } else {
-                    None
-                },
             }))
             .unwrap_or_default(),
             "200 OK",
