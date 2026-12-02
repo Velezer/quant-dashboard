@@ -550,7 +550,7 @@ export function initializeGainerForecast(doc = document) {
                 additional.toLocaleString('en-US') + ' more instruments need current profile history before full-market coverage is met.'));
             if (payload.provisional_candidate) {
                 host.append(element('p', 'gainer-forecast-exclusions',
-                    'The provisional list ranks only instruments with usable current history and may not include the full-market leader.'));
+                    'The provisional list ranks only instruments with usable current history; its top ticker may not be the full-market leader.'));
                 if (payload.other_provisional_candidates.length > 0) {
                     host.append(element('p', 'gainer-forecast-exclusions',
                         'Only the provisional top pick is retained in outcome tracking; the other partial-coverage ranks are display-only.'));
