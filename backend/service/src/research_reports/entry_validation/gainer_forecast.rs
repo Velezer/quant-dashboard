@@ -243,6 +243,7 @@ pub(super) fn scheduled_payload(scope: ForecastScope) -> Value {
         "validation_status": "UNVALIDATED_RESEARCH",
         "candidates": [],
         "provisional_candidate": null,
+        "other_provisional_candidates": [],
     })
 }
 
@@ -549,16 +550,22 @@ fn forecast_payload(
             .then_with(|| a.instrument_id.cmp(&b.instrument_id))
     });
     let minimum_forecasted = minimum_forecast_count(eligible);
-    let (status, candidates, provisional_candidate) = if coverage.forecasted < minimum_forecasted {
-        (
-            "INSUFFICIENT_COVERAGE",
-            Vec::new(),
-            candidates.into_iter().next(),
-        )
-    } else {
-        candidates.truncate(SHORTLIST_LIMIT);
-        ("READY", candidates, None)
-    };
+    let (status, candidates, provisional_candidate, other_provisional_candidates) =
+        if coverage.forecasted < minimum_forecasted {
+            let mut ranked_covered = candidates.into_iter();
+            let provisional_candidate = ranked_covered.next();
+            let other_provisional_candidates =
+                ranked_covered.take(SHORTLIST_LIMIT.saturating_sub(1)).collect::<Vec<_>>();
+            (
+                "INSUFFICIENT_COVERAGE",
+                Vec::new(),
+                provisional_candidate,
+                other_provisional_candidates,
+            )
+        } else {
+            candidates.truncate(SHORTLIST_LIMIT);
+            ("READY", candidates, None, Vec::new())
+        };
     let horizon_seconds = match scope {
         ForecastScope::TokocryptoSpot => Some(FORECAST_HORIZON_NS / NANOS_PER_SECOND),
         ForecastScope::StockbitIdx => None,
@@ -591,6 +598,7 @@ fn forecast_payload(
         "validation_status": "UNVALIDATED_RESEARCH",
         "candidates": candidates,
         "provisional_candidate": provisional_candidate,
+        "other_provisional_candidates": other_provisional_candidates,
     })
 }
 
