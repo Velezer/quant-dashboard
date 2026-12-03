@@ -142,7 +142,12 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid 
 .aurum-lab-status[data-state="warning"], .aurum-result-message[data-state="warning"] { border-color: #806b3b; background: rgba(93, 72, 27, .2); color: #f1d895; }
 .aurum-lab-results { min-width: 0; }
 .aurum-result-message { margin: 12px 0 0; padding: 12px; border: 1px solid #806b3b; border-radius: 6px; background: rgba(93, 72, 27, .16); color: #f1d895; font-size: 13px; line-height: 1.55; }
+.aurum-result-message p { margin: 0 0 8px; }
 .aurum-result-message a { font-weight: 700; }
+.aurum-recovery-button { display: block; min-height: 40px; margin-top: 10px; padding: 0 13px; border: 1px solid #806b3b; border-radius: 7px; background: linear-gradient(145deg, #342a17, #211d13); color: #f1d895; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.aurum-recovery-button:hover { border-color: #bea05a; background: #3a301c; }
+.aurum-recovery-button:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+.aurum-recovery-button:disabled { opacity: .65; cursor: progress; }
 .aurum-result-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 13px; }
 .aurum-result-card { min-width: 0; padding: 9px 10px; border: 1px solid var(--line-soft); border-radius: 6px; background: rgba(7, 13, 21, .5); }
 .aurum-result-card dt { color: var(--subtle); font-size: 10px; line-height: 1.4; }
@@ -211,6 +216,7 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid 
     .aurum-experiment-form { grid-template-columns: minmax(0, 1fr); }
     .aurum-experiment-form input { width: 100%; }
     .aurum-experiment-form button { width: 100%; }
+    .aurum-recovery-button { width: 100%; }
     .aurum-result-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .workspace-grid { gap: 12px; }
     .chart-panel { padding: 14px; }

@@ -19,6 +19,7 @@ pub(super) fn handle<'a>(request: RequestContext<'a>) -> Result<(), RequestConte
     let RequestContext {
         stream,
         db,
+        state,
         request_text,
         method,
         ..
@@ -51,6 +52,10 @@ pub(super) fn handle<'a>(request: RequestContext<'a>) -> Result<(), RequestConte
         api_error(stream, "400 Bad Request", "Round-trip costs must be between 0 and 250 basis points.");
         return Ok(());
     }
+    let request_history_sync = payload
+        .get("request_sync")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
 
     let _permit = match ENTRY_VALIDATION_WORK.try_lock() {
         Ok(permit) => permit,
@@ -67,11 +72,15 @@ pub(super) fn handle<'a>(request: RequestContext<'a>) -> Result<(), RequestConte
             return Ok(());
         }
     }) else {
-        respond_payload(stream, json!({
-            "status": "no_history",
-            "message": "No local XAUUSD history is stored yet. Use Sync Market for Pluang Commodities, then run the experiment again.",
-            "recovery_url": "/",
-        }));
+        if request_history_sync {
+            queue_aurum_history_sync(stream, state);
+        } else {
+            respond_payload(stream, json!({
+                "status": "no_history",
+                "message": "No local XAUUSD history is stored yet. Load the registered 15-minute research history to continue.",
+                "recovery_url": "/",
+            }));
+        }
         return Ok(());
     };
 
@@ -84,11 +93,15 @@ pub(super) fn handle<'a>(request: RequestContext<'a>) -> Result<(), RequestConte
     ) {
         Ok(Some(source)) => source,
         Ok(None) => {
-            respond_payload(stream, json!({
-                "status": "no_history",
-                "message": "No local 15-minute XAUUSD research series is available. Sync Pluang Commodities market history, then run the experiment again.",
-                "recovery_url": "/",
-            }));
+            if request_history_sync {
+                queue_aurum_history_sync(stream, state);
+            } else {
+                respond_payload(stream, json!({
+                    "status": "no_history",
+                    "message": "No local 15-minute XAUUSD research series is available yet.",
+                    "recovery_url": "/",
+                }));
+            }
             return Ok(());
         }
         Err(error) => {
@@ -128,6 +141,10 @@ pub(super) fn handle<'a>(request: RequestContext<'a>) -> Result<(), RequestConte
         .into_iter()
         .filter(|bar| bar.time.saturating_add(AURUM_BAR_DURATION_NS) <= current_time_ns)
         .collect::<Vec<_>>();
+    if request_history_sync && candles.len() < aurum_research::MIN_AURUM_EXPERIMENT_BARS {
+        queue_aurum_history_sync(stream, state);
+        return Ok(());
+    }
     let mut result = match aurum_research::evaluate_aurum_baselines(&candles, round_trip_cost_bps) {
         Ok(result) => result,
         Err(error) => {
@@ -169,6 +186,43 @@ pub(super) fn handle<'a>(request: RequestContext<'a>) -> Result<(), RequestConte
     Ok(())
 }
 
+fn queue_aurum_history_sync(stream: std::net::TcpStream, state: &AppState) {
+    if !prioritize_aurum_history_sync(state) {
+        respond_payload(stream, json!({
+            "status": "sync_unavailable",
+            "message": "Market-data sync is currently disabled. Check the dashboard market-data controls and retry when provider sync is available.",
+            "recovery_url": "/",
+        }));
+        return;
+    }
+    respond_payload(stream, json!({
+        "status": "sync_queued",
+        "message": "Queued the registered Pluang Commodities XAUUSD 15-minute history sync. The source is Yahoo Finance GC=F research-proxy data, not a Pluang quote.",
+        "exchange_id": AURUM_EXCHANGE_ID,
+        "product_id": AURUM_PRODUCT_ID,
+        "symbol": AURUM_STORAGE_SYMBOL,
+        "timeframe": AURUM_TIMEFRAME,
+        "reference_symbol": "GC=F",
+    }));
+}
+
+fn prioritize_aurum_history_sync(state: &AppState) -> bool {
+    if !provider_sync_enabled() {
+        return false;
+    }
+    state.prioritize_chart_sync(
+        AURUM_STORAGE_SYMBOL,
+        AURUM_TIMEFRAME,
+        AURUM_TIMEFRAME,
+        aurum_research::MAX_AURUM_RESEARCH_BARS,
+    );
+    true
+}
+
 fn respond_payload(stream: std::net::TcpStream, payload: Value) {
     respond_no_store(stream, crate::wire::encode(&payload).unwrap_or_default(), "200 OK");
 }
+
+#[cfg(test)]
+#[path = "aurum_research_tests.rs"]
+mod tests;
