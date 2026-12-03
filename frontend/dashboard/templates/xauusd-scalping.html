@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="AURUM: a research roadmap for validating gold-market hypotheses, with a separate TradingView OANDA:XAUUSD reference chart.">
+    <meta name="description" content="Run reproducible 15-minute gold baseline experiments with explicit costs, chronological data splits, and a separate TradingView reference chart.">
     <meta name="color-scheme" content="dark">
     <title>AURUM XAUUSD research desk · Quant Desk</title>
     <link rel="stylesheet" href="/web/styles/xauusd-scalping.css">
@@ -19,7 +19,7 @@
             <a href="/">Dashboard</a>
             <a href="/entry-validation">Backtests</a>
             <a href="/xauusd-scalping" aria-current="page">XAUUSD research</a>
-            <a href="#aurum-research">AURUM research</a>
+            <a href="#aurum-lab">Research lab</a>
         </nav>
     </header>
 
@@ -28,12 +28,35 @@
             <div>
                 <p class="eyebrow">AURUM · GOLD RESEARCH DESK</p>
                 <h1 id="page-title">XAUUSD research desk</h1>
-                <p class="lede">Test gold-market hypotheses against reliable data, cost-aware baselines, and untouched out-of-sample evidence. The chart below is a reference view only.</p>
+                <p class="lede">Run transparent gold-market baseline experiments on stored 15-minute candles, then review the data source, costs, and out-of-sample results.</p>
             </div>
             <aside class="scope-callout" aria-label="Research scope">
                 <span class="scope-label">Research only · No live signal</span>
-                <p>The plan below outlines validation work. The TradingView OANDA:XAUUSD chart is an external market reference, not a trade recommendation.</p>
+                <p>The lab reports historical research only. The TradingView OANDA:XAUUSD chart is an external market reference, not a trade recommendation.</p>
             </aside>
+        </section>
+
+        <section id="aurum-lab" class="panel aurum-lab-panel" aria-labelledby="aurum-lab-title">
+            <div class="aurum-lab-heading">
+                <div>
+                    <p class="eyebrow">RUNNABLE RESEARCH · STORED 15-MINUTE BARS</p>
+                    <h2 id="aurum-lab-title">Gold baseline laboratory</h2>
+                    <p>Compare no position, buy and hold, a 10/30-bar moving average, a 20-bar breakout, 20-bar mean reversion, and DSS Bressert across chronological 60/20/20 splits.</p>
+                </div>
+                <span class="aurum-research-status">EXPLORATORY ONLY</span>
+            </div>
+            <form id="aurum-experiment-form" class="aurum-experiment-form">
+                <label for="aurum-round-trip-cost">
+                    All-in round-trip cost
+                    <span class="aurum-input-unit">basis points</span>
+                    <input id="aurum-round-trip-cost" name="round_trip_cost_bps" type="number" min="0" max="250" step="0.1" required inputmode="decimal" aria-describedby="aurum-cost-help">
+                    <small id="aurum-cost-help">Enter your assumed total spread, commission, and slippage per open-close round trip. A value of 0 is a gross-only control, not a cost estimate.</small>
+                </label>
+                <button id="aurum-run-button" type="submit">Run baseline experiment</button>
+            </form>
+            <p class="aurum-lab-notice">Signals use a completed candle and enter at the next candle open. The app reads the registered XAUUSD 15-minute history and labels its source, proxy status, freshness, and sample cap in the result.</p>
+            <p id="aurum-lab-status" class="aurum-lab-status" role="status" aria-live="polite">Enter an all-in cost assumption and run the experiment. Nothing runs automatically.</p>
+            <div id="aurum-lab-results" class="aurum-lab-results" aria-live="polite" aria-busy="false"></div>
         </section>
 
         <div class="workspace-grid">
@@ -183,7 +206,7 @@
                     </article>
                 </div>
             </details>
-            <p class="aurum-research-footnote">These performance targets are research objectives, not achieved results or promises. The page provides no live direction signal or order placement.</p>
+            <p class="aurum-research-footnote">These performance targets are research objectives, not achieved results or promises. The experiment lab is not a live signal, paper-trading workflow, or order-placement feature. <a href="#aurum-lab">Run the baseline research lab</a>.</p>
         </section>
     </main>
 
@@ -191,5 +214,6 @@
         <span>QUANT DESK · AURUM XAUUSD RESEARCH DESK</span>
         <a href="/">Return to dashboard</a>
     </footer>
+    <script type="module" src="/web/scripts/modules/aurum-research.js"></script>
 </body>
 </html>

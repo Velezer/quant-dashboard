@@ -590,3 +590,17 @@ lesson only when it will improve future tasks.
 10. Verify each registered instrument and source on the live API after release;
     a healthy page load alone does not prove fresh 15m candles or a qualifying
     score. A qualifying signal appears only when the score clears its floor.
+
+## AURUM baseline experiment — 2026-12-03
+
+- A stored-history research endpoint should read the exact registered
+  app/product/source series, filter incomplete candles, and bound work before
+  computing. It should not silently trigger ingestion or persist exploratory
+  runs.
+- Keep a chronological `test` split labeled exploratory unless it is a frozen,
+  untouched holdout with an explicit protocol. Repeated user inspection can
+  contaminate an ordinary test split.
+- If backtest costs are entered by the user, show that assumption and the
+  estimated costs applied per split. For synthetic compounded returns, state
+  the exposure convention and missing margin/closeout mechanics instead of
+  implying account-level results.

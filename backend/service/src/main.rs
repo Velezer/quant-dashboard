@@ -1,6 +1,7 @@
 #![recursion_limit = "512"]
 
 mod foreign_flow;
+mod aurum_research;
 mod instrument_registry;
 mod macro_indicators;
 mod master_data;

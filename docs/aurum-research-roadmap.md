@@ -1,8 +1,9 @@
 # AURUM gold research roadmap
 
 This document turns the AURUM brief into an auditable sequence of research
-work for the existing Quant Desk repository. It is a roadmap and current-state
-report, not a claim that the proposed strategies or return targets work.
+work for the existing Quant Desk repository. The web app now runs an initial
+gold-baseline experiment; neither that experiment nor the proposed return
+targets establish a profitable strategy.
 
 ## Research objective and acceptance
 
@@ -14,21 +15,52 @@ not forecasts, guarantees, or current results. A strategy should be rejected
 when it fails appropriate baselines, transaction-cost stress, or untouched
 holdout evaluation, even if it meets a headline target in training data.
 
-The existing XAUUSD page remains a read-only, 15-minute research gauge. The
-user's earlier request to omit a risk calculator remains in force. No paper
-trading, orders, account state, or risk calculator is introduced by this
-roadmap.
+The `/xauusd-scalping` page runs a read-only, 15-minute research experiment;
+it does not publish a live long/short gauge. The user's earlier request to omit
+a risk calculator remains in force. No paper trading, orders, account state,
+or risk calculator is introduced by this roadmap.
+
+## Implemented first research slice
+
+The `/xauusd-scalping` page runs a transient experiment on the registered
+Pluang Commodities XAUUSD 15-minute history already stored in local SQLite. It
+does not fetch market data during the run or persist experiment results. The
+current registered source is a Yahoo Finance `GC=F` research proxy; the app
+returns the exact source, price basis, data issue, and freshness metadata with
+every result. The run is user-triggered and bounded.
+
+Each run requires an explicit all-in round-trip cost assumption from the user.
+It compares a no-position reference, buy and hold, 10/30-bar SMA, a 20-bar
+channel breakout, a 20-bar mean-reversion rule, and a DSS Bressert crossover
+with PDS 10, EMA 9, trigger 5, and 20/80 extreme zones. Signals use only
+completed bars and enter at the next bar open. Results report training,
+validation, and test metrics from chronological 60/20/20 splits, including
+trade outcomes, drawdown, ratios, turnover, and estimated costs paid. The
+processing cap is 20,000 bars, with a minimum of 100 completed bars.
+
+The page requires an explicit all-in round-trip cost from 0 to 250 basis
+points. Zero is a gross-only control. Results disclose the one-way assumption,
+costs at position changes, normalized 1x equity compounding, observed daily
+ratio calculation, data gaps, stale status, and the selected price source.
+Users reach market-data recovery from the missing-history and error states.
+
+This slice is an exploratory baseline runner, not a strategy promotion gate.
+It does not implement parameter selection, cost stress, walk-forward
+evaluation, multiple-testing correction, bootstrap uncertainty, macro-vintage
+joins, order-flow features, probability calibration, or independent review.
+The displayed test split is not a locked untouched holdout. No directional
+signal, account state, paper trading, or order placement is produced.
 
 ## Audited repository state
 
 | Area | Verified current capability | Gap before the AURUM objective is supportable |
 | --- | --- | --- |
 | Gold price input | The Pluang Commodities XAUUSD registration is scored from Yahoo Finance 15-minute COMEX gold futures (`GC=F`) under the Pluang product identity. | It is a futures research proxy, not Pluang spot/contract data. No validated native XAUUSD feed is configured. |
-| TradingView | OANDA:XAUUSD is embedded as a separate comparison chart. | It does not supply the gauge's score or establish that its price matches the `GC=F` reference. |
-| Current score | The existing `signed_six_indicator_combined_v1` uses six completed-bar factors and produces a signed value from −60 to +60, recalculated on the page's one-minute check. | It is marked unvalidated. It is a signed score, not a calibrated probability, expected return, or evidence of positive expectancy. |
+| TradingView | OANDA:XAUUSD is embedded as a separate comparison chart. | It does not supply the lab's inputs or establish that its price matches the `GC=F` reference. |
+| Gold experiment | The web lab runs six fixed baselines over completed 15-minute bars with explicit costs and chronological 60/20/20 splits. | The run is exploratory, not a locked holdout or strategy qualification. Walk-forward tests, cost stress, multiple-testing controls, and independent review remain open. |
 | Volume / order flow | One score factor is explicitly an OHLCV-derived volume-delta proxy. | No gold trade-level aggressor side, bid/ask executions, or order book is available to establish actual delta, imbalance, or absorption. |
 | Macro context | Existing macro indicators are available separately at [`/macro`](/macro), including dollar and yield series. | Those series are not timestamp/vintage-aligned inputs to the XAUUSD score and must not be described as part of its current calculation. |
-| Historical evaluation | The repository has research and backtest infrastructure for other products. | No calibrated gold probability model or verified gold strategy report with costs and untouched holdout has been established. |
+| Historical evaluation | The initial baseline lab reports net returns, CAGR, drawdown, ratios, trade outcomes, and sample provenance for its fixed rules. | No calibrated gold probability model or verified gold strategy report with cost stress and an uncontaminated untouched holdout has been established. |
 | Data access | Provider documentation records no public Pluang developer API found for this purpose; automated scraping is not enabled. | Native spot/order-flow research needs an approved data agreement or permitted export, plus source and retention terms. |
 
 The detailed provider and score contracts remain in
@@ -85,12 +117,12 @@ gates above them.
    BOS/CHoCH/MSS, range and failed-breakout rules. Confirm pivots only with
    information available at that decision time. Test gap, boundary, and
    repeated-level cases before displaying any structure label.
-5. **Simple baseline experiments.** In existing `quant/core` and service
-   research paths, compare no-position/naive baselines, moving-average,
-   breakout, mean-reversion, session, and optional DSS baselines. Use explicit
-   signal and outcome horizons, spread/commission/slippage assumptions,
-   chronological train/validation and untouched test data, walk-forward checks,
-   sensitivity, regime splits, and multiple-testing controls.
+5. **Simple baseline experiments.** Initial implementation is live in the
+   XAUUSD research lab: no-position, buy-and-hold, moving-average, breakout,
+   mean-reversion, and DSS baselines with user-entered costs and causal
+   next-open entry. Extend it with session comparisons, cost stress, walk-forward
+   checks, sensitivity, regime splits, randomized baselines, and controls for
+   repeated testing before considering any result confirmatory.
 6. **Hypothesis laboratory.** Add absorption, failed breakout, compression,
    structure continuation, macro-event, and session hypotheses only when their
    input data exists. Separate exploratory results from confirmatory holdouts;
@@ -98,8 +130,8 @@ gates above them.
 7. **Probability and abstention.** Only after a defined target and reliable
    out-of-sample evidence, compare simple calibrated probability models. Report
    calibration (including Brier score), uncertainty, sample coverage, and
-   abstentions. Never relabel the current signed gauge value as confidence or
-   probability.
+   abstentions. Never relabel an oscillator or existing signal score as
+   confidence or probability.
 8. **Order-flow research.** Proceed only with authorized trade/book data that
    identifies aggressor side and has audited timestamps. Compare delta and
    imbalance features against OHLCV-only baselines. Treat absorption as a
@@ -129,26 +161,27 @@ written.
 
 ## Decision record
 
-1. **Direct effect:** Add a truthful gold-research plan and expose current data
-   limits beside the existing gauge. Success means the page and document do
-   not imply a validated prediction or missing feed.
-2. **Immediate consequence:** Readers can distinguish the signed score,
-   futures proxy, external chart, and separately available macro context.
-3. **Repeated use:** A one-minute refresh may reuse the same completed candle;
-   the page's existing last-bar age and stale state remain authoritative.
-4. **Interactions:** No current scoring weights, source identities, macro
-   joins, or execution behavior change.
-5. **Accumulation:** The backlog favors reproducible point-in-time data and
-   held-out evidence before adding model complexity.
-6. **Failure boundaries:** Missing native data, true order flow, full text, or
-   historical vintages stays marked unavailable or pending.
-7. **Recovery:** Retry the existing feed when stale; pursue a licensed source
-   if native data or order-flow research is needed.
+1. **Direct effect:** Run real deterministic baseline experiments over local
+   gold history with explicit costs and display their sample provenance.
+2. **Immediate consequence:** Users can compare simple research rules without
+   mistaking a score for a probability or a trade instruction.
+3. **Repeated use:** Results remain transient; repeated inspection of the same
+   final split can contaminate it, so each report warns that it is not locked.
+4. **Interactions:** The run shares the existing serialized backtest lock and
+   reads the registered product's exact market-data source without syncing it.
+5. **Accumulation:** Fixed rules establish a baseline for later controlled
+   additions; no parameter optimizer is included in this slice.
+6. **Failure boundaries:** Missing, stale, malformed, or too-short history is
+   shown as unavailable/insufficient; source gaps and proxy identity remain
+   visible in the report.
+7. **Recovery:** Sync Pluang Commodities history from the dashboard and rerun;
+   pursue licensed native or order-flow data before adding dependent models.
 8. **Governance:** Preserve the read-only product and no-risk-calculator
    boundaries; new crates and paper trading need explicit architecture approval.
 9. **Trajectory:** Research-only staging may make a later validated model easier
    to audit; this is a hypothesis and depends on source coverage and complete
    out-of-sample results.
-10. **Decision:** Use the smallest reversible slice: documentation and a
-    progressive-disclosure readiness panel. Reconsider when the source,
-    completed-bar freshness, or validation status materially changes.
+10. **Decision:** Keep the experiment user-triggered and transient in the
+    existing route, database, and UI architecture. Reconsider the research
+    scope when native data, completed-bar freshness, or validation evidence
+    materially changes.
