@@ -4,18 +4,18 @@ import { initializeGainerForecast, normalizeGainerForecast } from './gainer-fore
 
 const SCOPES = {
     tokocrypto_spot: {
-        protocol_id: 'tokocrypto_native_momentum_10pct_target_next_24h_forecast_v3',
+        protocol_id: 'tokocrypto_native_15m_momentum_10pct_target_next_24h_forecast_v4',
         target_kind: 'calendar_24h',
         forecast_target: 'Next 24h close-to-close return (%)',
         forecast_horizon_seconds: 86_400,
         source_family: 'tokocrypto_native',
         data_provider: 'tokocrypto',
         price_basis: 'venue_native',
-        scan_interval_seconds: 14_400,
+        scan_interval_seconds: 900,
     },
     stockbit_idx: {
         scope_id: 'stockbit_idx',
-        protocol_id: 'stockbit_yahoo_momentum_top_rank_next_idx_session_return_forecast_v2',
+        protocol_id: 'stockbit_yahoo_momentum_10pct_target_next_idx_session_return_forecast_v3',
         target_kind: 'next_idx_session',
         forecast_target: 'Next available IDX session close-to-close return (%)',
         forecast_horizon_seconds: null,
@@ -59,9 +59,9 @@ function forecast(overrides = {}, scopeId = 'tokocrypto_spot') {
         ...scope,
         model: scopeId === 'tokocrypto_spot'
             ? 'Naive 24h momentum screen with a target projection floor'
-            : 'Naive next-session momentum extrapolation',
+            : 'Naive next-session momentum screen with a target projection floor',
         model_description: 'Momentum baseline; unvalidated research.',
-        target_move_pct: scopeId === 'tokocrypto_spot' ? 10 : null,
+        target_move_pct: 10,
         validation_status: 'UNVALIDATED_RESEARCH',
         candidates: [],
         provisional_candidate: null,
@@ -114,6 +114,7 @@ test('scheduled response gives each profile a scan time without fabricating a ca
     assert.deepEqual(normalized.candidates, []);
     assert.equal(normalized.provisional_candidate, null);
     assert.equal(normalized.schedule.next_scan_at, 1_800_000_300);
+    assert.equal(normalized.schedule.scan_interval_seconds, 900);
 
     const stockbit = normalizeGainerForecast({
         ...forecast({}, 'stockbit_idx'),
@@ -123,6 +124,7 @@ test('scheduled response gives each profile a scan time without fabricating a ca
     }, 'stockbit_idx');
     assert.equal(stockbit.scope, 'stockbit_idx');
     assert.equal(stockbit.status, 'SCHEDULED');
+    assert.equal(stockbit.schedule.scan_interval_seconds, 86_400);
 });
 
 test('insufficient coverage preserves retry status and does not expose sync targets', () => {
@@ -177,7 +179,7 @@ test('Tokocrypto ready result enforces the target floor and rejects proxy candid
     })));
 });
 
-test('Stockbit accepts only next-session forecasts from the unadjusted Yahoo research proxy', () => {
+test('Stockbit applies the next-session target floor to unadjusted Yahoo research projections', () => {
     const normalized = normalizeGainerForecast(forecast({
         status: 'READY',
         forecasted_count: 18,
@@ -186,11 +188,24 @@ test('Stockbit accepts only next-session forecasts from the unadjusted Yahoo res
     assert.equal(normalized.scope, 'stockbit_idx');
     assert.equal(normalized.forecast_until, null);
     assert.equal(normalized.forecast_target, 'Next available IDX session close-to-close return (%)');
+    assert.equal(normalized.target_move_pct, 10);
+    assert.equal(normalized.candidates[0].forecast_return_pct, 10.25);
+    assert.throws(() => normalizeGainerForecast(forecast({
+        status: 'READY',
+        forecasted_count: 18,
+        candidates: [candidate('stockbit_idx', { forecast_return_pct: 9.99 })],
+    }, 'stockbit_idx'), 'stockbit_idx'));
     assert.throws(() => normalizeGainerForecast(forecast({
         status: 'READY',
         forecasted_count: 18,
         candidates: [candidate('stockbit_idx', { price_basis: 'venue_native' })],
     }, 'stockbit_idx'), 'stockbit_idx'));
+    const noTarget = normalizeGainerForecast(forecast({
+        status: 'NO_TARGET_CANDIDATES',
+        forecasted_count: 18,
+        candidates: [],
+    }, 'stockbit_idx'), 'stockbit_idx');
+    assert.equal(noTarget.status, 'NO_TARGET_CANDIDATES');
 });
 
 test('Stockbit candidates remain visible with a stale label after their target session closes', async () => {

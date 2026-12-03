@@ -18,15 +18,15 @@ lesson only when it will improve future tasks.
   Keep product/strategy search post-query when they must not change direction
   aggregates. Verify scoped plans use SEARCH and avoid temporary sorting.
 
-- A 4h chart bucket can exist even when one of its hourly candles is missing.
-  For a cross-sectional forecast, require four consecutive native hourly bars
-  per bucket and the same completed cutoff across pairs. Reset history at
-  gaps and keep stale or proxy series out of forecast coverage.
+- For the scheduled Tokocrypto forecast, use the latest completed native 15m
+  bar and a contiguous 24h history at the same cutoff across pairs. A gap or
+  stale native series must not produce a projection; do not aggregate 4h bars
+  for this forecast.
 - Keep the Tokocrypto forecast on a focused `/forecast` page linked from the
-  screener. Generate each result in a background scan after an aligned 4h close,
+  screener. Generate each result in a background scan after an aligned 15m close,
   persist it with scan status and the next run time, and let the page read that
   saved result with a light automatic refresh.
-- Keep the 4h scan cadence separate from the forecast horizon. A next-24h
+- Keep the 15m scan cadence separate from the forecast horizon. A next-24h
   performance forecast must expose a projected return percentage and target
   window; label any unvalidated momentum extrapolation and its limitations.
 - Keep its 80% cross-sectional coverage gate. Show a provisional ticker only
@@ -36,12 +36,12 @@ lesson only when it will improve future tasks.
   coverage wait when deploying the faster cadence; do not lower the gate or
   perform forecast work in the page's GET request. Keep scan-error retries on
   their longer backoff.
-- The current Tokocrypto target floor is +10%. Rank only projections that meet
-  the floor and show an explicit empty state when a full-coverage scan has no
-  qualifying projection. Label the momentum extrapolation as unvalidated and
-  not a probability. Track the next-24h maximum hourly high separately from the
-  close return, and version the protocol so the target-filtered outcomes do not
-  mix with earlier forecast rules.
+- Both current forecast scopes use a +10% projected-return floor. Rank only
+  qualifying projections and show an explicit empty state when full coverage
+  finds none. Label momentum extrapolations as unvalidated and not as
+  probabilities. Track Tokocrypto's next-24h maximum native 15m high and
+  Stockbit's next-session daily high separately from their close returns; keep
+  each scope's outcomes isolated by protocol version.
 - A shared gainer forecast worker must keep market schedules, universes,
   protocols, candle-source identities and target windows scoped per app/product.
   IDX targets settle on the next observed daily session bar; a Yahoo unadjusted

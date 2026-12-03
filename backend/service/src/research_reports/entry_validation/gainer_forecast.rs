@@ -1,15 +1,14 @@
 use super::*;
 use crate::tokocrypto_storage::SOURCE;
 
-pub(super) const FORECAST_SCAN_TIMEFRAME: &str = "4h";
+pub(super) const TOKOCRYPTO_FORECAST_TIMEFRAME: &str = "15m";
 pub(super) const TOKOCRYPTO_FORECAST_PROTOCOL: &str =
-    "tokocrypto_native_momentum_10pct_target_next_24h_forecast_v3";
+    "tokocrypto_native_15m_momentum_10pct_target_next_24h_forecast_v4";
 pub(super) const STOCKBIT_FORECAST_PROTOCOL: &str =
-    "stockbit_yahoo_momentum_top_rank_next_idx_session_return_forecast_v2";
+    "stockbit_yahoo_momentum_10pct_target_next_idx_session_return_forecast_v3";
 
 const FORECAST_HORIZON_NS: i64 = 24 * 60 * 60 * NANOS_PER_SECOND;
-const TOKOCRYPTO_TARGET_MOVE_PCT: f64 = 10.0;
-const NATIVE_TIMEFRAME: &str = "1h";
+const FORECAST_TARGET_MOVE_PCT: f64 = 10.0;
 const STOCKBIT_TIMEFRAME: &str = "1d";
 const STOCKBIT_SOURCE: &str = "stockbit_regular_yfinance_fallback";
 const STOCKBIT_MAX_BAR_AGE_NS: i64 = 5 * NANOS_PER_DAY;
@@ -53,7 +52,7 @@ impl ForecastScope {
 
     pub(super) fn scan_interval_seconds(self) -> i64 {
         let timeframe = match self {
-            Self::TokocryptoSpot => FORECAST_SCAN_TIMEFRAME,
+            Self::TokocryptoSpot => TOKOCRYPTO_FORECAST_TIMEFRAME,
             Self::StockbitIdx => STOCKBIT_TIMEFRAME,
         };
         timeframe_duration_ns(timeframe).expect("supported forecast interval") / NANOS_PER_SECOND
@@ -89,7 +88,7 @@ impl ForecastScope {
 
     fn history_interval(self) -> &'static str {
         match self {
-            Self::TokocryptoSpot => NATIVE_TIMEFRAME,
+            Self::TokocryptoSpot => TOKOCRYPTO_FORECAST_TIMEFRAME,
             Self::StockbitIdx => STOCKBIT_TIMEFRAME,
         }
     }
@@ -118,12 +117,12 @@ impl ForecastScope {
     fn model(self) -> &'static str {
         match self {
             Self::TokocryptoSpot => "Naive 24h momentum screen with a target projection floor",
-            Self::StockbitIdx => "Naive next-session momentum extrapolation",
+            Self::StockbitIdx => "Naive next-session momentum screen with a target projection floor",
         }
     }
 
     fn target_move_pct(self) -> Option<f64> {
-        (self == Self::TokocryptoSpot).then_some(TOKOCRYPTO_TARGET_MOVE_PCT)
+        Some(FORECAST_TARGET_MOVE_PCT)
     }
 
     fn target(self) -> &'static str {
@@ -136,9 +135,11 @@ impl ForecastScope {
     fn description(self) -> String {
         match self {
             Self::TokocryptoSpot => format!(
-                "Projects the previous 24h close-to-close return into the next 24h and lists only projections of at least +{TOKOCRYPTO_TARGET_MOVE_PCT:.0}%. This is an unvalidated momentum screen, not a probability that price will reach the target."
+                "After each completed native 15m candle, projects the previous 24h close-to-close return into the next 24h and lists only projections of at least +{FORECAST_TARGET_MOVE_PCT:.0}%. This is an unvalidated momentum screen, not a probability that price will reach the target."
             ),
-            Self::StockbitIdx => "Projects the latest completed session return into the next available IDX session, then ranks all instruments with sufficient current history. The top projection may be negative. History is the Yahoo Finance unadjusted research proxy, not Stockbit broker prices; unvalidated research.".to_owned(),
+            Self::StockbitIdx => format!(
+                "Projects the latest completed session close-to-close return into the next available IDX session and lists only projections of at least +{FORECAST_TARGET_MOVE_PCT:.0}%. This is an unvalidated momentum screen, not a probability that price will reach the target. History is the Yahoo Finance unadjusted research proxy, not Stockbit broker prices."
+            ),
         }
     }
 }
@@ -350,7 +351,7 @@ pub(super) fn store_forecast_run(
         }
         let target_bar_time = (scope == ForecastScope::TokocryptoSpot).then(|| {
             cutoff_seconds + FORECAST_HORIZON_NS / NANOS_PER_SECOND
-                - timeframe_duration_ns(NATIVE_TIMEFRAME).unwrap_or(NANOS_PER_SECOND)
+                - timeframe_duration_ns(TOKOCRYPTO_FORECAST_TIMEFRAME).unwrap_or(NANOS_PER_SECOND)
                     / NANOS_PER_SECOND
         });
         connection.execute(
@@ -374,7 +375,7 @@ fn next_stockbit_target_candle(
     symbol: &str,
     reference_bar_time: i64,
     now: i64,
-) -> Result<Option<(i64, f64)>, rusqlite::Error> {
+) -> Result<Option<(i64, f64, f64)>, rusqlite::Error> {
     let from_time = reference_bar_time
         .saturating_mul(NANOS_PER_SECOND)
         .saturating_add(1);
@@ -394,7 +395,7 @@ fn next_stockbit_target_candle(
     Ok(bars.into_iter().find_map(|bar| {
         (valid_candle(&bar)
             && bar.time.saturating_add(STOCKBIT_SESSION_CLOSE_NS_AFTER_LOCAL_MIDNIGHT) <= to_time)
-        .then_some((bar.time, bar.close))
+        .then_some((bar.time, bar.close, bar.high))
     }))
 }
 
@@ -413,19 +414,21 @@ fn tokocrypto_target_outcome(
     let to_time = forecast_cutoff
         .saturating_add(horizon_seconds)
         .saturating_mul(NANOS_PER_SECOND);
-    let hour_ns = timeframe_duration_ns(NATIVE_TIMEFRAME).expect("native hourly interval");
+    let bar_ns = timeframe_duration_ns(TOKOCRYPTO_FORECAST_TIMEFRAME)
+        .expect("Tokocrypto forecast interval");
+    let required_bars = horizon_seconds / (bar_ns / NANOS_PER_SECOND);
     let bars = load_candles_from_source_between(
         market,
         symbol,
-        NATIVE_TIMEFRAME,
-        horizon_seconds / (hour_ns / NANOS_PER_SECOND),
+        TOKOCRYPTO_FORECAST_TIMEFRAME,
+        required_bars,
         SOURCE,
         from_time,
         to_time,
     )?;
-    if bars.len() != (horizon_seconds / (hour_ns / NANOS_PER_SECOND)) as usize
+    if bars.len() != required_bars as usize
         || bars.iter().enumerate().any(|(index, bar)| {
-            bar.time != from_time.saturating_add(index as i64 * hour_ns) || !valid_candle(bar)
+            bar.time != from_time.saturating_add(index as i64 * bar_ns) || !valid_candle(bar)
         })
     {
         return Ok(None);
@@ -517,11 +520,11 @@ pub(super) fn settle_forecast_outcomes(
                 reference_bar_time,
                 now,
             )?
-            .map(|(target_bar_time_ns, target_close)| {
+            .map(|(target_bar_time_ns, target_close, target_high)| {
                 (
                     target_bar_time_ns,
                     (target_close / reference_close - 1.0) * 100.0,
-                    None,
+                    Some((target_high / reference_close - 1.0) * 100.0),
                 )
             }),
         };
@@ -530,7 +533,7 @@ pub(super) fn settle_forecast_outcomes(
         };
         if !realized_return_pct.is_finite()
             || maximum_high_return_pct.is_some_and(|value| !value.is_finite())
-            || (scope == ForecastScope::TokocryptoSpot && maximum_high_return_pct.is_none())
+            || (scope.target_move_pct().is_some() && maximum_high_return_pct.is_none())
         {
             continue;
         }
@@ -783,26 +786,25 @@ fn forecast_tokocrypto_history(
     symbol: &str,
     cutoff: i64,
 ) -> Result<InstrumentForecast, rusqlite::Error> {
-    let scan_duration_ns = timeframe_duration_ns(FORECAST_SCAN_TIMEFRAME)
-        .expect("supported forecast scan timeframe");
-    let hour_ns = timeframe_duration_ns(NATIVE_TIMEFRAME).expect("supported native timeframe");
-    let required_history_ns = FORECAST_HORIZON_NS + scan_duration_ns;
-    let hourly_limit = required_history_ns / hour_ns;
-    let hourly = load_candles_from_source_between(
+    let bar_ns = timeframe_duration_ns(TOKOCRYPTO_FORECAST_TIMEFRAME)
+        .expect("Tokocrypto forecast interval");
+    let horizon_bars = usize::try_from(FORECAST_HORIZON_NS / bar_ns)
+        .expect("forecast horizon fits in memory");
+    let required_bars = horizon_bars + 1;
+    let required_history_ns = FORECAST_HORIZON_NS + bar_ns;
+    let native = load_candles_from_source_between(
         market,
         symbol,
-        NATIVE_TIMEFRAME,
-        hourly_limit,
+        TOKOCRYPTO_FORECAST_TIMEFRAME,
+        required_bars as i64,
         SOURCE,
         cutoff - required_history_ns,
         cutoff,
     )?;
-    if hourly.last().is_none_or(|bar| bar.time != cutoff - hour_ns) {
+    if native.last().is_none_or(|bar| bar.time != cutoff - bar_ns) {
         return Ok(InstrumentForecast::MissingOrStale);
     }
-    let bars = complete_four_hour_suffix(&hourly, cutoff, hour_ns, scan_duration_ns);
-    let horizon_bars = usize::try_from(FORECAST_HORIZON_NS / scan_duration_ns)
-        .expect("forecast horizon fits in memory");
+    let bars = complete_tokocrypto_suffix(&native, cutoff, bar_ns, required_bars);
     if bars.len() <= horizon_bars {
         return Ok(InstrumentForecast::MissingOrStale);
     }
@@ -816,10 +818,10 @@ fn forecast_tokocrypto_history(
         InstrumentForecast::InvalidHistory,
         |return_pct| {
             let atr = true_range_atr(
-                &hourly
+                &native
                     .iter()
                     .rev()
-                    .take(24)
+                    .take(horizon_bars)
                     .map(|bar| (bar.high, bar.low, bar.close))
                     .collect::<Vec<_>>(),
             );
@@ -828,7 +830,7 @@ fn forecast_tokocrypto_history(
                 reference_bar_time: reference.time,
                 reference_close: reference.close,
                 trade_plan: atr.and_then(|atr| {
-                    make_research_plan(reference.close, return_pct, atr, 24, "24h")
+                    make_research_plan(reference.close, return_pct, atr, horizon_bars, "24h")
                 }),
             })
         },
@@ -985,37 +987,33 @@ fn forecast_return_pct(bars: &[StrategyBar], horizon_bars: usize) -> Option<f64>
     return_pct.is_finite().then_some(return_pct)
 }
 
-fn complete_four_hour_suffix(
-    hourly: &[Candle],
+fn complete_tokocrypto_suffix(
+    native: &[Candle],
     cutoff: i64,
-    hour_ns: i64,
-    duration_ns: i64,
+    bar_ns: i64,
+    required_bars: usize,
 ) -> Vec<StrategyBar> {
-    let mut bars = Vec::new();
-    let mut end = cutoff;
-    for hours in hourly.rchunks_exact((duration_ns / hour_ns) as usize) {
-        let start = end - duration_ns;
-        if !hours.iter().enumerate().all(|(index, bar)| {
-            bar.time == start + index as i64 * hour_ns && valid_candle(bar)
-        }) {
-            break;
-        }
-        let volume = hours.iter().map(|bar| bar.volume).sum::<f64>();
-        if !volume.is_finite() {
-            break;
-        }
-        bars.push(StrategyBar {
-            time: start,
-            open: hours[0].open,
-            high: hours.iter().map(|bar| bar.high).fold(f64::NEG_INFINITY, f64::max),
-            low: hours.iter().map(|bar| bar.low).fold(f64::INFINITY, f64::min),
-            close: hours[hours.len() - 1].close,
-            volume,
-        });
-        end = start;
+    if native.len() < required_bars {
+        return Vec::new();
     }
-    bars.reverse();
-    bars
+    let suffix = &native[native.len() - required_bars..];
+    let start = cutoff.saturating_sub(required_bars as i64 * bar_ns);
+    if suffix.iter().enumerate().any(|(index, bar)| {
+        bar.time != start.saturating_add(index as i64 * bar_ns) || !valid_candle(bar)
+    }) {
+        return Vec::new();
+    }
+    suffix
+        .iter()
+        .map(|bar| StrategyBar {
+            time: bar.time,
+            open: bar.open,
+            high: bar.high,
+            low: bar.low,
+            close: bar.close,
+            volume: bar.volume,
+        })
+        .collect()
 }
 
 #[cfg(test)]

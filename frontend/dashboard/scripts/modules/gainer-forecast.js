@@ -10,20 +10,20 @@ const FORECAST_SCOPES = {
     tokocrypto_spot: {
         id: 'tokocrypto_spot',
         label: 'Tokocrypto Spot',
-        protocol: 'tokocrypto_native_momentum_10pct_target_next_24h_forecast_v3',
+        protocol: 'tokocrypto_native_15m_momentum_10pct_target_next_24h_forecast_v4',
         targetKind: 'calendar_24h',
         target: 'Next 24h close-to-close return (%)',
         horizonSeconds: DAY_SECONDS,
         source: 'tokocrypto_native',
         provider: 'tokocrypto',
         priceBasis: 'venue_native',
-        scanIntervalSeconds: 4 * 60 * 60,
-        scanLabel: 'after each completed 4h close',
+        scanIntervalSeconds: 15 * 60,
+        scanLabel: 'about one minute after each completed 15m close',
     },
     stockbit_idx: {
         id: 'stockbit_idx',
         label: 'Stockbit IDX',
-        protocol: 'stockbit_yahoo_momentum_top_rank_next_idx_session_return_forecast_v2',
+        protocol: 'stockbit_yahoo_momentum_10pct_target_next_idx_session_return_forecast_v3',
         targetKind: 'next_idx_session',
         target: 'Next available IDX session close-to-close return (%)',
         horizonSeconds: null,
@@ -253,7 +253,7 @@ export function normalizeGainerForecast(payload, scopeId = 'tokocrypto_spot') {
         }
         targetMovePct = payload.target_move_pct;
     }
-    if ((scope.id === 'tokocrypto_spot') !== (targetMovePct !== null)) {
+    if (targetMovePct === null) {
         throw new Error('The forecast response has an invalid target profile.');
     }
     const outcomes = normalizeOutcomes(payload.observed_outcomes);
@@ -300,9 +300,6 @@ export function normalizeGainerForecast(payload, scopeId = 'tokocrypto_spot') {
     if ((payload.status === 'INSUFFICIENT_COVERAGE') === coverageReady) {
         throw new Error('The forecast state does not match its history coverage.');
     }
-    if (payload.status === 'NO_TARGET_CANDIDATES' && scope.id !== 'tokocrypto_spot') {
-        throw new Error('Only Tokocrypto can report an unmet target.');
-    }
     const candidates = payload.status === 'READY'
         ? payload.candidates.slice(0, SHORTLIST_LIMIT).map(candidate => normalizeCandidate(candidate, scope))
         : [];
@@ -314,7 +311,7 @@ export function normalizeGainerForecast(payload, scopeId = 'tokocrypto_spot') {
     }
     const requireTargetProjection = candidate => {
         if (targetMovePct !== null && candidate.forecast_return_pct < targetMovePct) {
-            throw new Error('A Tokocrypto candidate does not meet the '
+            throw new Error('A forecast candidate does not meet the '
                 + targetMovePct.toLocaleString('en-US') + '% projection floor.');
         }
         return candidate;
@@ -522,11 +519,14 @@ export function initializeGainerForecast(doc = document) {
         }
         if (payload.status === 'NO_TARGET_CANDIDATES') {
             const target = formatForecastReturn(payload.target_move_pct);
+            const targetWindow = scope.id === 'tokocrypto_spot'
+                ? 'the next 24 hours'
+                : 'the next available IDX session';
             return {
                 label: 'No ' + target + ' projection',
                 tone: 'pending',
-                message: 'Full history coverage is ready, but no Tokocrypto projection reached ' + target
-                    + ' for the next 24 hours.' + nextScanMessage(payload.schedule),
+                message: 'Full history coverage is ready, but no ' + scope.label + ' projection reached ' + target
+                    + ' for ' + targetWindow + '.' + nextScanMessage(payload.schedule),
             };
         }
         if (payload.status === 'READY') {
@@ -549,6 +549,9 @@ export function initializeGainerForecast(doc = document) {
             const more = Math.max(0, payload.minimum_forecasted_count - payload.forecasted_count);
             const need = more ? ' ' + more.toLocaleString('en-US') + ' more instruments need current history.' : '';
             const provisional = payload.provisional_candidate;
+            const targetWindow = scope.id === 'tokocrypto_spot'
+                ? 'in the next 24 hours'
+                : 'for the next available IDX session';
             const additionalRanks = payload.other_provisional_candidates.length > 0
                 ? ' Showing ' + payload.other_provisional_candidates.length.toLocaleString('en-US')
                     + ' other ranked projections from the covered subset.'
@@ -567,7 +570,7 @@ export function initializeGainerForecast(doc = document) {
                         + ' This is partial coverage, not a full-market winner.' + need + retry
                     : payload.forecasted_count > 0 && payload.target_move_pct !== null
                         ? 'No covered instrument currently projects at least '
-                            + formatForecastReturn(payload.target_move_pct) + ' in the next 24 hours.'
+                            + formatForecastReturn(payload.target_move_pct) + ' ' + targetWindow + '.'
                             + ' Coverage is still partial, so an unobserved instrument could rank higher.' + need + retry
                         : 'Coverage is below the service minimum and no instrument has usable current history yet.' + need + retry,
             };
@@ -649,6 +652,7 @@ export function initializeGainerForecast(doc = document) {
 
     function appendOutcomes(payload, host) {
         const outcomes = payload.outcomes;
+        const scope = scopeConfig(payload);
         const meta = element('dl', 'gainer-forecast-meta');
         appendMeta(meta, 'Settled Top 5 observations', outcomes.sample_count.toLocaleString('en-US'));
         appendMeta(meta, 'Settled top-pick observations', outcomes.top_candidate_sample_count.toLocaleString('en-US'));
@@ -661,7 +665,10 @@ export function initializeGainerForecast(doc = document) {
                     + ' · ' + outcomes.top_candidate_target_hit_rate_pct.toLocaleString('en-US', { maximumFractionDigits: 1 }) + '%');
             }
             if (outcomes.top_candidate_mean_maximum_high_return_pct !== null) {
-                appendMeta(meta, 'Mean maximum hourly high', outcomes.top_candidate_mean_maximum_high_return_pct
+                const highLabel = scope.id === 'tokocrypto_spot'
+                    ? 'Mean maximum 15m high'
+                    : 'Mean next-session high';
+                appendMeta(meta, highLabel, outcomes.top_candidate_mean_maximum_high_return_pct
                     .toLocaleString('en-US', { maximumFractionDigits: 2 }) + '%');
             }
         }
@@ -681,8 +688,11 @@ export function initializeGainerForecast(doc = document) {
         if (outcomes.latest_settled_at) appendMeta(meta, 'Latest outcome settled', formatDate(outcomes.latest_settled_at));
         host.append(meta);
         const outcomeLimits = payload.target_move_pct !== null
-            ? 'The ' + formatForecastReturn(payload.target_move_pct)
-                + ' hit rate counts whether any next-24h hourly high reached the threshold from the forecast reference close. It is a theoretical gross price excursion, not an actual fill or validated probability; fees and slippage are omitted.'
+            ? 'The ' + formatForecastReturn(payload.target_move_pct) + ' hit rate counts whether '
+                + (scope.id === 'tokocrypto_spot'
+                    ? 'any next-24h 15m high'
+                    : 'the next IDX session high')
+                + ' reached the threshold from the forecast reference close. It is a theoretical gross price excursion, not an actual fill or validated probability; fees and slippage are omitted.'
             : 'Prospective observations are descriptive and do not validate this forecast model or include costs.';
         host.append(element('p', 'gainer-forecast-exclusions', outcomeLimits));
     }
