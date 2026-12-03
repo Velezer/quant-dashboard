@@ -107,7 +107,7 @@ pub(crate) fn evaluate_aurum_baselines(
     ];
     let baselines = build_baselines(candles);
     let mut results = Vec::with_capacity(baselines.len());
-    let mut test_duration_days = 0.0;
+    let mut test_duration_days: f64 = 0.0;
     let mut minimum_test_trade_count = usize::MAX;
 
     for baseline in baselines {
@@ -450,7 +450,6 @@ fn evaluate_split(
     }
 
     let wins = trade_returns.iter().filter(|value| **value > 0.0).count();
-    let losses = trade_returns.iter().filter(|value| **value < 0.0).count();
     let gross_wins = trade_returns.iter().filter(|value| **value > 0.0).sum::<f64>();
     let gross_losses = trade_returns.iter().filter(|value| **value < 0.0).map(|value| value.abs()).sum::<f64>();
     let mean_trade_return = mean(&trade_returns);
