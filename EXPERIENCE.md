@@ -596,7 +596,9 @@ lesson only when it will improve future tasks.
 - A stored-history research endpoint should read the exact registered
   app/product/source series, filter incomplete candles, and bound work before
   computing. It should not silently trigger ingestion or persist exploratory
-  runs.
+  runs. When the user explicitly asks to load missing history, queue the exact
+  registered chart sync, show progress, and retry the experiment as candles
+  arrive.
 - Keep a chronological `test` split labeled exploratory unless it is a frozen,
   untouched holdout with an explicit protocol. Repeated user inspection can
   contaminate an ordinary test split.

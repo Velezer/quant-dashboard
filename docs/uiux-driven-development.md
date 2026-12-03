@@ -55,9 +55,12 @@ The `/xauusd-scalping` page lets a user run fixed 15-minute gold baselines over
 stored completed candles. The user enters an assumed all-in round-trip cost;
 the page labels zero as gross-only and shows provenance, freshness, gaps,
 chronological splits, cost paid, and the exploratory evidence gate beside the
-results. It provides a market-data recovery link when history or the request is
-unavailable. The experiment runs only on explicit submission and remains
-transient. Strategy results are not a current direction, probability,
+results. When history is missing, it offers an explicit action to queue the
+registered Pluang Commodities 15-minute GC=F proxy sync, shows progress while
+the candles arrive, and then runs the requested experiment. It provides a
+market-data recovery link if sync remains unavailable. The experiment and
+history fetch begin only after the user chooses the matching action; results
+remain transient. Strategy results are not a current direction, probability,
 recommendation, account state, or execution workflow.
 
 Keep the assumptions and limitations available in the UI: next-open execution,

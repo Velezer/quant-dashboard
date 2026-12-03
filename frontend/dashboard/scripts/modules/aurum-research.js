@@ -3,6 +3,9 @@ const costInput = document.getElementById('aurum-round-trip-cost');
 const runButton = document.getElementById('aurum-run-button');
 const statusMessage = document.getElementById('aurum-lab-status');
 const resultsContainer = document.getElementById('aurum-lab-results');
+const historySyncPollIntervalMs = 10_000;
+const maximumHistorySyncPolls = 24;
+const researchRequestTimeoutMs = 30_000;
 
 const percentFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
 const numberFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 });
@@ -65,17 +68,31 @@ function appendSummaryCard(grid, label, value) {
 
 function renderUnavailable(payload) {
     const message = payload.message || payload.error || 'The research sample is unavailable.';
-    const panel = element('p', 'aurum-result-message', message);
+    const panel = element('div', 'aurum-result-message');
+    panel.append(element('p', '', message));
     if (payload.recovery_url) {
-        const link = element('a', '', ' Open the dashboard market-data controls.');
+        const link = element('a', '', 'Open the dashboard market-data controls.');
         link.href = payload.recovery_url;
         panel.append(link);
     }
+    if (['no_history', 'insufficient_history', 'sync_timeout'].includes(payload.status)) {
+        const button = element('button', 'aurum-recovery-button', payload.status === 'insufficient_history'
+            ? 'Load 15-minute history and retry'
+            : 'Load history and run experiment');
+        button.type = 'button';
+        button.addEventListener('click', runHistorySyncAndExperiment);
+        panel.append(button);
+    }
     resultsContainer.replaceChildren(panel);
     resultsContainer.setAttribute('aria-busy', 'false');
-    setStatus(payload.status === 'insufficient_history'
-        ? 'The experiment needs more completed history before it can create all three splits.'
-        : 'No experiment was run because the local research series is unavailable.', 'warning');
+    const status = payload.status === 'insufficient_history'
+        ? 'More completed 15-minute history is needed. Load it here and the experiment will run when it arrives.'
+        : payload.status === 'sync_timeout'
+            ? 'The history sync has not produced usable candles yet. Check market-data status, then retry.'
+            : payload.status === 'sync_unavailable'
+                ? 'The history sync is unavailable right now. Check market-data status before retrying.'
+                : 'No experiment was run because local 15-minute candles are unavailable. Load the GC=F research history here to continue.';
+    setStatus(status, 'warning');
 }
 
 function metricCell(row, text, className = '') {
@@ -210,56 +227,114 @@ function renderExperiment(payload) {
     setStatus(`Research run complete: ${formatNumber(sample.bar_count, 0)} completed bars, ${formatNumber(assumptions.round_trip_cost_bps, 1)} bps assumed round-trip cost. Results are exploratory, not a live signal.${dataset.history_is_stale ? ' The source is marked stale.' : ''}`, 'warning');
 }
 
-async function runExperiment(event) {
-    event.preventDefault();
-    if (!experimentForm.reportValidity()) return;
-    const cost = Number(costInput.value);
-    if (!Number.isFinite(cost) || cost < 0 || cost > 250) {
-        setStatus('Enter a round-trip cost between 0 and 250 basis points.', 'error');
-        return;
-    }
-
-    runButton.disabled = true;
-    experimentForm.setAttribute('aria-busy', 'true');
-    resultsContainer.setAttribute('aria-busy', 'true');
-    resultsContainer.replaceChildren();
-    setStatus('Loading stored 15-minute history and running the fixed baselines…');
+async function postResearch(cost, requestSync = false) {
     const controller = new AbortController();
-    const timeout = window.setTimeout(() => controller.abort(), 120_000);
+    const timeout = window.setTimeout(() => controller.abort(), researchRequestTimeoutMs);
     try {
         const response = await fetch('/api/aurum/research', {
             method: 'POST',
             cache: 'no-store',
             headers: { 'Content-Type': 'application/json' },
             signal: controller.signal,
-            body: JSON.stringify({ round_trip_cost_bps: cost }),
+            body: JSON.stringify({ round_trip_cost_bps: cost, request_sync: requestSync }),
         });
         const payload = await response.json();
         if (!response.ok) throw new Error(payload.error || payload.message || `Research request failed (${response.status}).`);
+        return payload;
+    } finally {
+        window.clearTimeout(timeout);
+    }
+}
+
+function waitForHistorySync() {
+    return new Promise(resolve => window.setTimeout(resolve, historySyncPollIntervalMs));
+}
+
+function setResearchBusy(isBusy) {
+    runButton.disabled = isBusy;
+    experimentForm.setAttribute('aria-busy', String(isBusy));
+    resultsContainer.setAttribute('aria-busy', String(isBusy));
+}
+
+function showResearchError(error) {
+    const message = error.name === 'AbortError'
+        ? 'The research request took too long. Retry after other backtests finish.'
+        : error.message || 'The experiment could not be completed.';
+    const panel = element('div', 'aurum-result-message');
+    panel.dataset.state = 'error';
+    panel.append(element('p', '', message));
+    const link = element('a', '', 'Open market-data controls.');
+    link.href = '/';
+    panel.append(link);
+    resultsContainer.replaceChildren(panel);
+    setStatus(message, 'error');
+}
+
+async function executeResearch(cost, requestHistorySync = false) {
+    setResearchBusy(true);
+    resultsContainer.replaceChildren();
+    setStatus(requestHistorySync
+        ? 'Queueing the registered Pluang Commodities 15-minute GC=F research history…'
+        : 'Loading stored 15-minute history and running the fixed baselines…', 'loading');
+    try {
+        let payload = await postResearch(cost, requestHistorySync);
+        if (requestHistorySync && payload.status === 'sync_queued') {
+            for (let check = 1; check <= maximumHistorySyncPolls; check += 1) {
+                setStatus(`History sync queued. Checking for completed 15-minute candles (${check}/${maximumHistorySyncPolls})…`, 'loading');
+                await waitForHistorySync();
+                payload = await postResearch(cost);
+                if (payload.status === 'ok') {
+                    renderExperiment(payload);
+                    return;
+                }
+                if (!['no_history', 'insufficient_history'].includes(payload.status)) {
+                    renderUnavailable(payload);
+                    return;
+                }
+            }
+            renderUnavailable({
+                status: 'sync_timeout',
+                message: 'No usable 15-minute GC=F research candles appeared within four minutes. The background sync may still be running; check market-data status and retry.',
+                recovery_url: '/',
+            });
+            return;
+        }
         if (payload.status !== 'ok') {
             renderUnavailable(payload);
             return;
         }
         renderExperiment(payload);
     } catch (error) {
-        const message = error.name === 'AbortError'
-            ? 'The experiment took too long. Retry after other backtests finish.'
-            : error.message || 'The experiment could not be completed.';
-        const panel = element('p', 'aurum-result-message', `${message} `);
-        panel.dataset.state = 'error';
-        const link = element('a', '', 'Open market-data controls.');
-        link.href = '/';
-        panel.append(link);
-        resultsContainer.replaceChildren(panel);
-        setStatus(message, 'error');
+        showResearchError(error);
     } finally {
-        window.clearTimeout(timeout);
-        runButton.disabled = false;
-        experimentForm.setAttribute('aria-busy', 'false');
+        setResearchBusy(false);
         if (resultsContainer.getAttribute('aria-busy') === 'true') {
             resultsContainer.setAttribute('aria-busy', 'false');
         }
     }
+}
+
+function requestedCost() {
+    const cost = Number(costInput.value);
+    if (Number.isFinite(cost) && cost >= 0 && cost <= 250) return cost;
+    setStatus('Enter a round-trip cost between 0 and 250 basis points.', 'error');
+    return null;
+}
+
+async function runExperiment(event) {
+    event.preventDefault();
+    if (!experimentForm.reportValidity()) return;
+    const cost = requestedCost();
+    if (cost === null) return;
+    await executeResearch(cost);
+}
+
+async function runHistorySyncAndExperiment(event) {
+    event.preventDefault();
+    if (!experimentForm.reportValidity()) return;
+    const cost = requestedCost();
+    if (cost === null) return;
+    await executeResearch(cost, true);
 }
 
 if (experimentForm && costInput && runButton && statusMessage && resultsContainer) {

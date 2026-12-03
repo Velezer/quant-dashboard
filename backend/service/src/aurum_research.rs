@@ -3,7 +3,7 @@ use serde::Serialize;
 use serde_json::{json, Value};
 
 pub(crate) const MAX_AURUM_RESEARCH_BARS: usize = 20_000;
-const MIN_AURUM_EXPERIMENT_BARS: usize = 100;
+pub(crate) const MIN_AURUM_EXPERIMENT_BARS: usize = 100;
 const FAST_AVERAGE_BARS: usize = 10;
 const SLOW_AVERAGE_BARS: usize = 30;
 const BREAKOUT_LOOKBACK_BARS: usize = 20;
