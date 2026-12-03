@@ -100,8 +100,7 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid 
 .page-shell { width: min(1560px, 100%); margin: 0 auto; padding: 30px clamp(16px, 4vw, 48px) 54px; }
 .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 440px); align-items: end; gap: 30px; margin: 0 0 24px; }
 .eyebrow { margin: 0 0 8px; color: var(--gold); font-size: 12px; font-weight: 750; letter-spacing: .14em; line-height: 1.4; }
-.hero h1 { margin: 0; font-size: clamp(34px, 4vw, 52px); font-weight: 660; letter-spacing: -.045em; line-height: 1.08; }
-.lede { max-width: 670px; margin: 12px 0 0; color: #c1cbd7; font-size: 17px; }
+.lede { max-width: 670px; margin: 0; color: #c1cbd7; font-size: 17px; }
 .scope-callout { padding: 15px 17px; border: 1px solid #514329; border-radius: 10px; background: linear-gradient(140deg, rgba(49, 40, 21, .78), rgba(15, 22, 31, .86)); }
 .scope-label { display: inline-flex; align-items: center; min-height: 25px; padding: 2px 9px; border: 1px solid #806b3b; border-radius: 999px; color: #f1d895; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
 .scope-callout p { margin: 8px 0 0; color: #d2d4d0; font-size: 14px; line-height: 1.55; }
@@ -126,7 +125,7 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid 
 .aurum-lab-panel { margin-bottom: 18px; padding: 22px; }
 .aurum-lab-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
 .aurum-lab-heading .eyebrow { margin-bottom: 5px; }
-.aurum-lab-heading h2 { margin: 0; font-size: 24px; font-weight: 640; letter-spacing: -.025em; line-height: 1.25; }
+.aurum-lab-heading h1 { margin: 0; font-size: 24px; font-weight: 640; letter-spacing: -.025em; line-height: 1.25; }
 .aurum-lab-heading p:not(.eyebrow) { max-width: 880px; margin: 8px 0 0; color: var(--muted); font-size: 14px; line-height: 1.6; }
 .aurum-experiment-form { display: grid; grid-template-columns: minmax(250px, 1fr) auto; align-items: end; gap: 14px; margin-top: 18px; }
 .aurum-experiment-form label { display: grid; gap: 6px; color: #d6dfea; font-size: 13px; font-weight: 650; }
@@ -209,7 +208,6 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid 
     .header-nav a { min-height: 38px; padding: 0 10px; font-size: 13px; }
     .page-shell { padding: 24px 14px 36px; }
     .hero { grid-template-columns: minmax(0, 1fr); gap: 14px; margin-bottom: 16px; }
-    .hero h1 { font-size: 38px; }
     .lede { font-size: 16px; }
     .scope-callout { padding: 12px 13px; }
     .aurum-lab-panel { padding: 15px; }
@@ -230,7 +228,7 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid 
 
 @media (max-width: 520px) {
     .aurum-lab-heading { flex-direction: column; gap: 9px; }
-    .aurum-lab-heading h2 { font-size: 22px; }
+    .aurum-lab-heading h1 { font-size: 22px; }
     .aurum-result-summary { grid-template-columns: minmax(0, 1fr); }
     .aurum-research-heading { flex-direction: column; gap: 9px; }
     .aurum-research-heading h2 { font-size: 22px; }
