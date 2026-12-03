@@ -29,17 +29,19 @@ lesson only when it will improve future tasks.
 - Keep the 4h scan cadence separate from the forecast horizon. A next-24h
   performance forecast must expose a projected return percentage and target
   window; label any unvalidated momentum extrapolation and its limitations.
-- Keep its 80% cross-sectional coverage gate. Show the best currently covered
-  ticker separately as provisional while coverage is short, and retry every
-  minute up to 15 times so scans can overlap the bounded 12-tick candle sweep.
-  Shorten an already-persisted long coverage wait when deploying the faster
-  cadence; do not lower the gate or perform forecast work in the page's GET
-  request. Keep scan-error retries on their longer backoff.
-- Once that gate passes, rank every finite signed projection and always return
-  the top-ranked ticker, even when the return is flat or negative. Label a
-  non-positive leader as the highest relative projection, not a gainer, and
-  version its protocol so its prospective outcomes do not mix with the older
-  positive-only selection rule.
+- Keep its 80% cross-sectional coverage gate. Show a provisional ticker only
+  when its projected return meets the configured target floor; a partial subset
+  is not a full-market ranking. Retry every minute up to 15 times so scans can
+  overlap the bounded 12-tick candle sweep. Shorten an already-persisted long
+  coverage wait when deploying the faster cadence; do not lower the gate or
+  perform forecast work in the page's GET request. Keep scan-error retries on
+  their longer backoff.
+- The current Tokocrypto target floor is +10%. Rank only projections that meet
+  the floor and show an explicit empty state when a full-coverage scan has no
+  qualifying projection. Label the momentum extrapolation as unvalidated and
+  not a probability. Track the next-24h maximum hourly high separately from the
+  close return, and version the protocol so the target-filtered outcomes do not
+  mix with earlier forecast rules.
 - A shared gainer forecast worker must keep market schedules, universes,
   protocols, candle-source identities and target windows scoped per app/product.
   IDX targets settle on the next observed daily session bar; a Yahoo unadjusted

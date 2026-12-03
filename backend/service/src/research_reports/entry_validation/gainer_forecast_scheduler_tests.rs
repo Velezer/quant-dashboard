@@ -22,7 +22,8 @@ fn schedule_database() -> Connection {
                  instrument_id TEXT NOT NULL,rank INTEGER NOT NULL,source TEXT NOT NULL,
                  reference_bar_time INTEGER NOT NULL,reference_close REAL NOT NULL,
                  predicted_return_pct REAL NOT NULL,target_bar_time INTEGER,
-                 realized_return_pct REAL,created_at INTEGER NOT NULL,settled_at INTEGER,
+                 realized_return_pct REAL,maximum_high_return_pct REAL,
+                 created_at INTEGER NOT NULL,settled_at INTEGER,
                  PRIMARY KEY(scope_id,protocol_id,forecast_cutoff,instrument_id)
              );",
         )
@@ -334,7 +335,8 @@ fn latest_result_includes_scope_schedule_and_observed_outcomes() {
         "eligible_count":20,
         "forecasted_count":10,
         "minimum_forecasted_count":16,
-        "model":"Naive 24h momentum extrapolation",
+        "model":"Naive 24h momentum screen with a target projection floor",
+        "target_move_pct":10.0,
         "model_description":"Unvalidated research.",
         "candidates":[]
     });

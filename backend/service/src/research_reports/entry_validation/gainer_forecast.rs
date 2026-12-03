@@ -3,11 +3,12 @@ use crate::tokocrypto_storage::SOURCE;
 
 pub(super) const FORECAST_SCAN_TIMEFRAME: &str = "4h";
 pub(super) const TOKOCRYPTO_FORECAST_PROTOCOL: &str =
-    "tokocrypto_native_momentum_top_rank_next_24h_return_forecast_v2";
+    "tokocrypto_native_momentum_10pct_target_next_24h_forecast_v3";
 pub(super) const STOCKBIT_FORECAST_PROTOCOL: &str =
     "stockbit_yahoo_momentum_top_rank_next_idx_session_return_forecast_v2";
 
 const FORECAST_HORIZON_NS: i64 = 24 * 60 * 60 * NANOS_PER_SECOND;
+const TOKOCRYPTO_TARGET_MOVE_PCT: f64 = 10.0;
 const NATIVE_TIMEFRAME: &str = "1h";
 const STOCKBIT_TIMEFRAME: &str = "1d";
 const STOCKBIT_SOURCE: &str = "stockbit_regular_yfinance_fallback";
@@ -116,9 +117,13 @@ impl ForecastScope {
 
     fn model(self) -> &'static str {
         match self {
-            Self::TokocryptoSpot => "Naive 24h momentum extrapolation",
+            Self::TokocryptoSpot => "Naive 24h momentum screen with a target projection floor",
             Self::StockbitIdx => "Naive next-session momentum extrapolation",
         }
+    }
+
+    fn target_move_pct(self) -> Option<f64> {
+        (self == Self::TokocryptoSpot).then_some(TOKOCRYPTO_TARGET_MOVE_PCT)
     }
 
     fn target(self) -> &'static str {
@@ -128,10 +133,12 @@ impl ForecastScope {
         }
     }
 
-    fn description(self) -> &'static str {
+    fn description(self) -> String {
         match self {
-            Self::TokocryptoSpot => "Projects the previous 24h return as the next 24h return using native Tokocrypto Spot candles, then ranks all instruments with sufficient current history. The top projection may be negative; unvalidated research.",
-            Self::StockbitIdx => "Projects the latest completed session return into the next available IDX session, then ranks all instruments with sufficient current history. The top projection may be negative. History is the Yahoo Finance unadjusted research proxy, not Stockbit broker prices; unvalidated research.",
+            Self::TokocryptoSpot => format!(
+                "Projects the previous 24h close-to-close return into the next 24h and lists only projections of at least +{TOKOCRYPTO_TARGET_MOVE_PCT:.0}%. This is an unvalidated momentum screen, not a probability that price will reach the target."
+            ),
+            Self::StockbitIdx => "Projects the latest completed session return into the next available IDX session, then ranks all instruments with sufficient current history. The top projection may be negative. History is the Yahoo Finance unadjusted research proxy, not Stockbit broker prices; unvalidated research.".to_owned(),
         }
     }
 }
@@ -241,6 +248,7 @@ pub(super) fn scheduled_payload(scope: ForecastScope) -> Value {
         "model": scope.model(),
         "model_description": scope.description(),
         "validation_status": "UNVALIDATED_RESEARCH",
+        "target_move_pct": scope.target_move_pct(),
         "candidates": [],
         "provisional_candidate": null,
         "other_provisional_candidates": [],
@@ -268,6 +276,15 @@ pub(super) fn store_forecast_run(
         params![scope.id(), scope.protocol(), cutoff_seconds, computed_at, status, encoded],
     )?;
     let is_provisional = status == "INSUFFICIENT_COVERAGE";
+    if status == "NO_TARGET_CANDIDATES" {
+        connection.execute(
+            "DELETE FROM app.gainer_forecast_predictions
+             WHERE scope_id=?1 AND protocol_id=?2 AND forecast_cutoff=?3
+               AND settled_at IS NULL",
+            params![scope.id(), scope.protocol(), cutoff_seconds],
+        )?;
+        return Ok(());
+    }
     let candidates = if status == "READY" {
         payload
             .get("candidates")
@@ -286,6 +303,14 @@ pub(super) fn store_forecast_run(
         return Ok(());
     };
     if candidates.is_empty() {
+        if is_provisional {
+            connection.execute(
+                "DELETE FROM app.gainer_forecast_predictions
+                 WHERE scope_id=?1 AND protocol_id=?2 AND forecast_cutoff=?3
+                   AND settled_at IS NULL",
+                params![scope.id(), scope.protocol(), cutoff_seconds],
+            )?;
+        }
         return Ok(());
     }
     // A forecast window has one selected top pick. Replace its pending row as
@@ -373,6 +398,59 @@ fn next_stockbit_target_candle(
     }))
 }
 
+fn tokocrypto_target_outcome(
+    market: &Connection,
+    symbol: &str,
+    forecast_cutoff: i64,
+    reference_close: f64,
+    now: i64,
+) -> Result<Option<(i64, f64, Option<f64>)>, rusqlite::Error> {
+    let horizon_seconds = FORECAST_HORIZON_NS / NANOS_PER_SECOND;
+    if now < forecast_cutoff.saturating_add(horizon_seconds) {
+        return Ok(None);
+    }
+    let from_time = forecast_cutoff.saturating_mul(NANOS_PER_SECOND);
+    let to_time = forecast_cutoff
+        .saturating_add(horizon_seconds)
+        .saturating_mul(NANOS_PER_SECOND);
+    let hour_ns = timeframe_duration_ns(NATIVE_TIMEFRAME).expect("native hourly interval");
+    let bars = load_candles_from_source_between(
+        market,
+        symbol,
+        NATIVE_TIMEFRAME,
+        horizon_seconds / (hour_ns / NANOS_PER_SECOND),
+        SOURCE,
+        from_time,
+        to_time,
+    )?;
+    if bars.len() != (horizon_seconds / (hour_ns / NANOS_PER_SECOND)) as usize
+        || bars.iter().enumerate().any(|(index, bar)| {
+            bar.time != from_time.saturating_add(index as i64 * hour_ns) || !valid_candle(bar)
+        })
+    {
+        return Ok(None);
+    }
+    let Some(target_bar) = bars.last() else {
+        return Ok(None);
+    };
+    let maximum_high = bars
+        .iter()
+        .map(|bar| bar.high)
+        .max_by(f64::total_cmp)
+        .unwrap_or_default();
+    let realized_return_pct = (target_bar.close / reference_close - 1.0) * 100.0;
+    let maximum_high_return_pct = (maximum_high / reference_close - 1.0) * 100.0;
+    if realized_return_pct.is_finite() && maximum_high_return_pct.is_finite() {
+        Ok(Some((
+            target_bar.time,
+            realized_return_pct,
+            Some(maximum_high_return_pct),
+        )))
+    } else {
+        Ok(None)
+    }
+}
+
 pub(super) fn settle_forecast_outcomes(
     connection: &Connection,
     directory: &str,
@@ -425,45 +503,45 @@ pub(super) fn settle_forecast_outcomes(
         if !metadata_matches {
             continue;
         }
-        let row: Option<(i64, f64)> = match scope {
-            ForecastScope::TokocryptoSpot => {
-                let target_bar_time = forecast_cutoff
-                    + FORECAST_HORIZON_NS / NANOS_PER_SECOND
-                    - timeframe_duration_ns(NATIVE_TIMEFRAME).unwrap_or(NANOS_PER_SECOND)
-                        / NANOS_PER_SECOND;
-                market
-                    .query_row(
-                        "SELECT ts,close FROM bars WHERE symbol=?1 AND interval=?2 AND source=?3
-                         AND ts=?4 AND close>0",
-                        params![
-                            storage_symbol, NATIVE_TIMEFRAME, scope.source(),
-                            target_bar_time * NANOS_PER_SECOND,
-                        ],
-                        |row| Ok((row.get(0)?, row.get(1)?)),
-                    )
-                    .optional()?
-            }
+        let outcome = match scope {
+            ForecastScope::TokocryptoSpot => tokocrypto_target_outcome(
+                &market,
+                &storage_symbol,
+                forecast_cutoff,
+                reference_close,
+                now,
+            )?,
             ForecastScope::StockbitIdx => next_stockbit_target_candle(
                 &market,
                 &storage_symbol,
                 reference_bar_time,
                 now,
-            )?,
+            )?
+            .map(|(target_bar_time_ns, target_close)| {
+                (
+                    target_bar_time_ns,
+                    (target_close / reference_close - 1.0) * 100.0,
+                    None,
+                )
+            }),
         };
-        let Some((target_bar_time_ns, target_close)) = row else {
+        let Some((target_bar_time_ns, realized_return_pct, maximum_high_return_pct)) = outcome else {
             continue;
         };
-        let realized_return_pct = (target_close / reference_close - 1.0) * 100.0;
-        if !realized_return_pct.is_finite() {
+        if !realized_return_pct.is_finite()
+            || maximum_high_return_pct.is_some_and(|value| !value.is_finite())
+            || (scope == ForecastScope::TokocryptoSpot && maximum_high_return_pct.is_none())
+        {
             continue;
         }
         connection.execute(
             "UPDATE app.gainer_forecast_predictions
-             SET target_bar_time=?1,realized_return_pct=?2,settled_at=?3
-             WHERE scope_id=?4 AND protocol_id=?5 AND forecast_cutoff=?6
-               AND instrument_id=?7 AND settled_at IS NULL",
+             SET target_bar_time=?1,realized_return_pct=?2,maximum_high_return_pct=?3,settled_at=?4
+             WHERE scope_id=?5 AND protocol_id=?6 AND forecast_cutoff=?7
+               AND instrument_id=?8 AND settled_at IS NULL",
             params![
-                target_bar_time_ns / NANOS_PER_SECOND, realized_return_pct, now,
+                target_bar_time_ns / NANOS_PER_SECOND, realized_return_pct,
+                maximum_high_return_pct, now,
                 scope.id(), scope.protocol(), forecast_cutoff, instrument_id,
             ],
         )?;
@@ -505,6 +583,27 @@ pub(super) fn observed_outcomes(
             ))
         },
     )?;
+    let (target_observation_count, target_hit_count, average_maximum_high_return_pct) =
+        if let Some(target_move_pct) = scope.target_move_pct() {
+            connection.query_row(
+                "SELECT COUNT(maximum_high_return_pct),
+                        SUM(CASE WHEN maximum_high_return_pct>=?3 THEN 1 ELSE 0 END),
+                        AVG(maximum_high_return_pct)
+                 FROM app.gainer_forecast_predictions
+                 WHERE scope_id=?1 AND protocol_id=?2 AND rank=1 AND settled_at IS NOT NULL
+                   AND maximum_high_return_pct IS NOT NULL",
+                params![scope.id(), scope.protocol(), target_move_pct],
+                |row| {
+                    Ok((
+                        row.get::<_, i64>(0)?,
+                        row.get::<_, Option<i64>>(1)?.unwrap_or(0),
+                        row.get::<_, Option<f64>>(2)?,
+                    ))
+                },
+            )?
+        } else {
+            (0, 0, None)
+        };
     Ok(json!({
         "sample_count": count,
         "mean_realized_return_pct": average_return,
@@ -515,6 +614,12 @@ pub(super) fn observed_outcomes(
         "top_candidate_positive_return_rate_pct": (top_count > 0)
             .then_some(top_positive_count as f64 * 100.0 / top_count as f64),
         "top_candidate_latest_settled_at": top_latest_settled_at,
+        "target_move_pct": scope.target_move_pct(),
+        "top_candidate_target_observation_count": target_observation_count,
+        "top_candidate_target_hit_count": target_hit_count,
+        "top_candidate_target_hit_rate_pct": (target_observation_count > 0)
+            .then_some(target_hit_count as f64 * 100.0 / target_observation_count as f64),
+        "top_candidate_mean_maximum_high_return_pct": average_maximum_high_return_pct,
         "status": "PROSPECTIVE_RESEARCH",
     }))
 }
@@ -549,6 +654,9 @@ fn forecast_payload(
             .then_with(|| a.symbol.cmp(&b.symbol))
             .then_with(|| a.instrument_id.cmp(&b.instrument_id))
     });
+    if let Some(target_move_pct) = scope.target_move_pct() {
+        candidates.retain(|candidate| candidate.forecast_return_pct >= target_move_pct);
+    }
     let minimum_forecasted = minimum_forecast_count(eligible);
     let (status, candidates, provisional_candidate, other_provisional_candidates) =
         if coverage.forecasted < minimum_forecasted {
@@ -562,6 +670,8 @@ fn forecast_payload(
                 provisional_candidate,
                 other_provisional_candidates,
             )
+        } else if candidates.is_empty() && scope.target_move_pct().is_some() {
+            ("NO_TARGET_CANDIDATES", Vec::new(), None, Vec::new())
         } else {
             candidates.truncate(SHORTLIST_LIMIT);
             ("READY", candidates, None, Vec::new())
@@ -596,6 +706,7 @@ fn forecast_payload(
         "price_basis": scope.price_basis(),
         "model_description": scope.description(),
         "validation_status": "UNVALIDATED_RESEARCH",
+        "target_move_pct": scope.target_move_pct(),
         "candidates": candidates,
         "provisional_candidate": provisional_candidate,
         "other_provisional_candidates": other_provisional_candidates,

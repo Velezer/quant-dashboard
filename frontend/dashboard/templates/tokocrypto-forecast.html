@@ -24,7 +24,7 @@
             <div class="section-heading gainer-forecast-heading">
                 <div>
                     <h1 id="gainer-forecast-title">Next gainer forecasts</h1>
-                    <p class="small-text">With full coverage, scheduled forecasts show up to five ranked tickers, including zero or negative projections. When coverage is short, they show a provisional ranking only among instruments with usable current history. Estimates are research baselines, not probabilities or validated predictions.</p>
+                    <p class="small-text">Tokocrypto lists only naive momentum projections that meet its configured target floor. The observed target-hit rate checks whether a following 24-hour hourly high touched that floor from the forecast reference close. The baseline is unvalidated research, so a projection does not mean a target rise is likely or guaranteed. Stockbit shows its separate next-session top-five research ranking.</p>
                 </div>
                 <span id="gainer-forecast-validation" class="state-badge pending">Unvalidated research</span>
             </div>
@@ -34,7 +34,7 @@
             </div>
             <p id="gainer-forecast-status" class="status-message" role="status" aria-live="polite">Loading the latest saved scheduled forecast…</p>
             <div id="gainer-forecast-results" class="gainer-forecast-results" aria-live="polite" aria-busy="false"></div>
-            <p class="gainer-forecast-limits">Results refresh automatically. Tokocrypto uses native Spot candles and forecasts the next 24 hours. Stockbit forecasts the next available IDX session from Yahoo Finance unadjusted daily prices; those prices are a research proxy, not Stockbit broker prices. Partial-coverage rankings exclude instruments without current history; only the provisional top pick is retained in outcome tracking, while other partial ranks are display-only. Observed returns are gross, omit costs, and do not validate future performance.</p>
+            <p class="gainer-forecast-limits">Results refresh automatically. Tokocrypto uses native Spot candles; target checks use the maximum hourly high over the following 24 hours from the forecast reference close. A target touch is a theoretical gross price excursion, not proof that an order could fill or exit at that price; fees and slippage are omitted. Stockbit uses Yahoo Finance unadjusted daily prices, a research proxy rather than Stockbit broker prices. Partial-coverage rankings exclude instruments without current history; only the provisional top pick is retained in outcome tracking, while other partial ranks are display-only. All forecasts remain unvalidated research.</p>
         </section>
         <footer class="page-footer"><span>Research only · No orders are placed</span><a href="/#appSignalReadinessPanel">Market data checks</a><a href="/">Back to screener</a></footer>
     </main>

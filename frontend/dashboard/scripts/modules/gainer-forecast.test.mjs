@@ -4,7 +4,7 @@ import { initializeGainerForecast, normalizeGainerForecast } from './gainer-fore
 
 const SCOPES = {
     tokocrypto_spot: {
-        protocol_id: 'tokocrypto_native_momentum_top_rank_next_24h_return_forecast_v2',
+        protocol_id: 'tokocrypto_native_momentum_10pct_target_next_24h_forecast_v3',
         target_kind: 'calendar_24h',
         forecast_target: 'Next 24h close-to-close return (%)',
         forecast_horizon_seconds: 86_400,
@@ -58,9 +58,10 @@ function forecast(overrides = {}, scopeId = 'tokocrypto_spot') {
         read_error_count: 0,
         ...scope,
         model: scopeId === 'tokocrypto_spot'
-            ? 'Naive 24h momentum extrapolation'
+            ? 'Naive 24h momentum screen with a target projection floor'
             : 'Naive next-session momentum extrapolation',
         model_description: 'Momentum baseline; unvalidated research.',
+        target_move_pct: scopeId === 'tokocrypto_spot' ? 10 : null,
         validation_status: 'UNVALIDATED_RESEARCH',
         candidates: [],
         provisional_candidate: null,
@@ -92,7 +93,7 @@ function candidate(scopeId, overrides = {}) {
         source_family: scope.source_family,
         data_provider: scope.data_provider,
         price_basis: scope.price_basis,
-        forecast_return_pct: 8.25,
+        forecast_return_pct: 10.25,
         quote_currency: 'IDR',
         instrument_id: scopeId === 'tokocrypto_spot' ? 'tokocrypto:spot:btcidr' : 'stockbit.stockbit_regular.bbca',
         reference_bar_time: 1_800_000_000,
@@ -135,14 +136,14 @@ test('insufficient coverage preserves retry status and does not expose sync targ
     assert.equal('sync_targets' in normalized, false);
 });
 
-test('partial coverage exposes only a validated provisional candidate', () => {
+test('partial coverage accepts provisional projections at or above the Tokocrypto floor', () => {
     const normalized = normalizeGainerForecast(forecast({
-        provisional_candidate: candidate('tokocrypto_spot', { forecast_return_pct: -2.5 }),
+        provisional_candidate: candidate('tokocrypto_spot', { forecast_return_pct: 12.5 }),
     }));
     assert.equal(normalized.status, 'INSUFFICIENT_COVERAGE');
     assert.equal(normalized.candidates.length, 0);
     assert.equal(normalized.provisional_candidate.symbol, 'BTCIDR');
-    assert.equal(normalized.provisional_candidate.forecast_return_pct, -2.5);
+    assert.equal(normalized.provisional_candidate.forecast_return_pct, 12.5);
     assert.throws(() => normalizeGainerForecast(forecast({
         status: 'READY',
         forecasted_count: 18,
@@ -151,26 +152,24 @@ test('partial coverage exposes only a validated provisional candidate', () => {
     })));
 });
 
-test('Tokocrypto ready result accepts signed native Spot projections and rejects proxy candidates', () => {
+test('Tokocrypto ready result enforces the target floor and rejects proxy candidates', () => {
     const normalized = normalizeGainerForecast(forecast({
         status: 'READY',
         forecasted_count: 18,
         candidates: [candidate('tokocrypto_spot')],
     }));
     assert.equal(normalized.candidates[0].symbol, 'BTCIDR');
-    assert.equal(normalized.candidates[0].forecast_return_pct, 8.25);
-    const negative = normalizeGainerForecast(forecast({
+    assert.equal(normalized.candidates[0].forecast_return_pct, 10.25);
+    assert.throws(() => normalizeGainerForecast(forecast({
         status: 'READY',
         forecasted_count: 18,
         candidates: [candidate('tokocrypto_spot', { forecast_return_pct: -2 })],
-    }));
-    assert.equal(negative.candidates[0].forecast_return_pct, -2);
-    const flat = normalizeGainerForecast(forecast({
+    })));
+    assert.throws(() => normalizeGainerForecast(forecast({
         status: 'READY',
         forecasted_count: 18,
         candidates: [candidate('tokocrypto_spot', { forecast_return_pct: 0 })],
-    }));
-    assert.equal(flat.candidates[0].forecast_return_pct, 0);
+    })));
     assert.throws(() => normalizeGainerForecast(forecast({
         status: 'READY',
         forecasted_count: 18,
@@ -293,7 +292,7 @@ test('ready page shows the projected return and prospective outcomes', async () 
         await new Promise(resolve => setImmediate(resolve));
         const renderedText = collectText(results);
         assert.match(renderedText, /Latest scheduled Tokocrypto Spot forecast/);
-        assert.match(renderedText, /\+8\.25%/);
+        assert.match(renderedText, /\+10\.25%/);
         assert.match(renderedText, /Mean realized gross return/);
         assert.match(renderedText, /Settled top-pick observations/);
         assert.match(renderedText, /Top picks with positive returns/);
@@ -306,13 +305,13 @@ test('ready page shows the projected return and prospective outcomes', async () 
     }
 });
 
-test('partial coverage still shows the best currently covered ticker as provisional', async () => {
+test('partial coverage shows a provisional ticker only when its projection meets the target', async () => {
     const { doc, status, results } = fakeDocument();
     const originalFetch = globalThis.fetch;
     globalThis.fetch = async () => ({
         ok: true,
         json: async () => forecast({
-            provisional_candidate: candidate('tokocrypto_spot', { forecast_return_pct: -2.5 }),
+            provisional_candidate: candidate('tokocrypto_spot', { forecast_return_pct: 12.5 }),
         }),
     });
     try {
@@ -320,7 +319,7 @@ test('partial coverage still shows the best currently covered ticker as provisio
         await new Promise(resolve => setImmediate(resolve));
         const renderedText = collectText(results);
         assert.match(renderedText, /BTC\/IDR/);
-        assert.match(renderedText, /-2\.5%/);
+        assert.match(renderedText, /\+12\.5%/);
         assert.match(renderedText, /Partial coverage · provisional/);
         assert.match(renderedText, /may not be the full-market leader/);
         assert.match(status.textContent, /highest projection among 10 instruments/);
@@ -329,25 +328,23 @@ test('partial coverage still shows the best currently covered ticker as provisio
     }
 });
 
-test('ready page shows the top-ranked ticker when every projection is non-positive', async () => {
+test('ready page shows no candidate when none reaches the Tokocrypto target floor', async () => {
     const { doc, status, results } = fakeDocument();
     const originalFetch = globalThis.fetch;
     globalThis.fetch = async () => ({
         ok: true,
         json: async () => forecast({
-            status: 'READY',
+            status: 'NO_TARGET_CANDIDATES',
             forecasted_count: 18,
-            candidates: [candidate('tokocrypto_spot', { forecast_return_pct: -2.5 })],
+            candidates: [],
         }),
     });
     try {
         initializeGainerForecast(doc);
         await new Promise(resolve => setImmediate(resolve));
         const renderedText = collectText(results);
-        assert.match(renderedText, /BTC\/IDR/);
-        assert.match(renderedText, /-2\.5%/);
-        assert.match(renderedText, /Top-ranked ticker/);
-        assert.match(status.textContent, /No positive return is projected/);
+        assert.match(renderedText, /No instrument reached the \+10% projected-return floor/);
+        assert.match(status.textContent, /No \+10% projection/);
     } finally {
         globalThis.fetch = originalFetch;
     }

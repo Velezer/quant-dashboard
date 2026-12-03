@@ -202,7 +202,7 @@ fn candidate(symbol: &str, forecast_return_pct: f64) -> Candidate {
 }
 
 #[test]
-fn ranking_keeps_the_coverage_gate_and_returns_the_best_nonpositive_projection() {
+fn tokocrypto_ranking_keeps_coverage_gate_and_applies_the_ten_percent_floor() {
     let cutoff = 3 * FOUR_HOUR_NS;
     let insufficient = forecast_payload(
         ForecastScope::TokocryptoSpot,
@@ -232,23 +232,20 @@ fn ranking_keeps_the_coverage_gate_and_returns_the_best_nonpositive_projection()
         sufficient(),
         vec![candidate("DOWN", -2.5), candidate("FLAT", 0.0)],
     );
-    assert_eq!(nonpositive["status"], "READY");
-    assert_eq!(nonpositive["candidates"][0]["symbol"], "FLAT");
-    assert_eq!(nonpositive["candidates"][0]["forecast_return_pct"], 0.0);
-    assert_eq!(nonpositive["candidates"][1]["symbol"], "DOWN");
-    assert_eq!(nonpositive["candidates"][1]["forecast_return_pct"], -2.5);
+    assert_eq!(nonpositive["status"], "NO_TARGET_CANDIDATES");
+    assert_eq!(nonpositive["candidates"], json!([]));
     let ranked = forecast_payload(
         ForecastScope::TokocryptoSpot,
         cutoff,
         10,
         sufficient(),
         vec![
-            candidate("Z", 5.0),
-            candidate("A", 5.0),
-            candidate("B", 1.0),
-            candidate("C", 2.0),
-            candidate("D", 3.0),
-            candidate("E", 4.0),
+            candidate("Z", 13.0),
+            candidate("A", 13.0),
+            candidate("B", 11.0),
+            candidate("C", 12.0),
+            candidate("D", 10.0),
+            candidate("E", 9.9),
         ],
     );
     assert_eq!(ranked["status"], "READY");
@@ -264,14 +261,15 @@ fn ranking_keeps_the_coverage_gate_and_returns_the_best_nonpositive_projection()
         "Next 24h close-to-close return (%)"
     );
     assert_eq!(ranked["forecast_horizon_seconds"], 24 * 60 * 60);
-    assert_eq!(ranked["model"], "Naive 24h momentum extrapolation");
+    assert_eq!(ranked["model"], "Naive 24h momentum screen with a target projection floor");
+    assert_eq!(ranked["target_move_pct"], 10.0);
     let symbols = ranked["candidates"]
         .as_array()
         .unwrap()
         .iter()
         .map(|row| row["symbol"].as_str().unwrap())
         .collect::<Vec<_>>();
-    assert_eq!(symbols, ["A", "Z", "E", "D", "C"]);
+    assert_eq!(symbols, ["A", "Z", "C", "B", "D"]);
 }
 
 #[test]
