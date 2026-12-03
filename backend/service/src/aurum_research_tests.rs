@@ -31,7 +31,7 @@ fn baseline_experiment_reports_fixed_models_and_chronological_splits() {
     let result = evaluate_aurum_baselines(&candles, 8.0).unwrap();
 
     assert_eq!(result["status"], "ok");
-    assert_eq!(result["results"].as_array().unwrap().len(), 5);
+    assert_eq!(result["results"].as_array().unwrap().len(), 6);
     assert_eq!(result["results"][0]["id"], "flat");
     assert_eq!(result["results"][1]["id"], "buy_and_hold");
     assert_eq!(result["results"][2]["id"], "moving_average");
@@ -48,6 +48,7 @@ fn baseline_experiment_reports_fixed_models_and_chronological_splits() {
     assert!((validation as f64 / intervals as f64 - 0.2).abs() < 0.001);
     assert!((test as f64 / intervals as f64 - 0.2).abs() < 0.001);
     assert_eq!(result["evidence_gate"]["status"], "exploratory_only");
+    assert_eq!(result["evidence_gate"]["test_sample_sufficient"], false);
     assert!(result["evidence_gate"]["promoted_strategy"].is_null());
 }
 
