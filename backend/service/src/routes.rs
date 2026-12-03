@@ -402,6 +402,7 @@ pub(super) fn reject_service_unavailable(mut stream: TcpStream) {
 }
 
 mod calculations;
+mod aurum_research;
 #[cfg(test)]
 #[path = "routes/calculations_product_scope_tests.rs"]
 mod calculations_product_scope_tests;
@@ -476,6 +477,10 @@ pub(super) fn handle(mut stream: TcpStream, db: &str, state: &Arc<AppState>) {
         Err(request) => request,
     };
     let request = match entry_validation::handle(request) {
+        Ok(()) => return,
+        Err(request) => request,
+    };
+    let request = match aurum_research::handle(request) {
         Ok(()) => return,
         Err(request) => request,
     };

@@ -49,6 +49,23 @@ the result risk-free.
 6. **Report evidence.** State what passed, what remains unknown, and the exact
    recovery signal if the behavior regresses.
 
+## AURUM baseline laboratory
+
+The `/xauusd-scalping` page lets a user run fixed 15-minute gold baselines over
+stored completed candles. The user enters an assumed all-in round-trip cost;
+the page labels zero as gross-only and shows provenance, freshness, gaps,
+chronological splits, cost paid, and the exploratory evidence gate beside the
+results. It provides a market-data recovery link when history or the request is
+unavailable. The experiment runs only on explicit submission and remains
+transient. Strategy results are not a current direction, probability,
+recommendation, account state, or execution workflow.
+
+Keep the assumptions and limitations available in the UI: next-open execution,
+indicator warm-up, normalized 1x compounding, position-change costs, observed
+daily marks, and no venue margin or intrabar liquidation simulation. The wide
+comparison table must remain keyboard-scrollable, and empty, stale, loading,
+and error states must remain distinguishable.
+
 ## Explaining empty app signals
 
 The primary task is to understand why the selected app, product, and timeframe
