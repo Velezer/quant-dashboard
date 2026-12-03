@@ -1,7 +1,7 @@
 use super::*;
 use serde_json::json;
 
-const BAR_DURATION_NS: i64 = 15 * quant_core::SECONDS_PER_MINUTE * NANOS_PER_SECOND;
+const BAR_DURATION_NS: i64 = 15 * quant_core::SECONDS_PER_MINUTE * quant_core::NANOS_PER_SECOND;
 
 fn candle(index: usize, close: f64) -> Candle {
     Candle {
