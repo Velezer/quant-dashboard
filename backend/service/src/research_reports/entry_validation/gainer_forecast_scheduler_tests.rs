@@ -22,7 +22,8 @@ fn schedule_database() -> Connection {
                  instrument_id TEXT NOT NULL,rank INTEGER NOT NULL,source TEXT NOT NULL,
                  reference_bar_time INTEGER NOT NULL,reference_close REAL NOT NULL,
                  predicted_return_pct REAL NOT NULL,target_bar_time INTEGER,
-                 realized_return_pct REAL,created_at INTEGER NOT NULL,settled_at INTEGER,
+                 realized_return_pct REAL,maximum_high_return_pct REAL,
+                 created_at INTEGER NOT NULL,settled_at INTEGER,
                  PRIMARY KEY(scope_id,protocol_id,forecast_cutoff,instrument_id)
              );",
         )
@@ -51,14 +52,14 @@ fn local_day_start(weekday: i64) -> i64 {
 }
 
 #[test]
-fn tokocrypto_scans_start_five_minutes_after_each_aligned_four_hour_close() {
+fn tokocrypto_scans_start_one_minute_after_each_aligned_fifteen_minute_close() {
     let scope = ForecastScope::TokocryptoSpot;
-    let interval = 4 * 60 * 60;
+    let interval = 15 * 60;
     assert_eq!(scope.scan_interval_seconds(), interval);
     assert_eq!(window_cutoff(scope, interval - 1), 0);
     assert_eq!(window_cutoff(scope, interval), interval);
-    assert_eq!(first_attempt_at_for_scope(scope, interval), interval + 5 * 60);
-    assert_eq!(next_window_attempt_at(scope, interval), 2 * interval + 5 * 60);
+    assert_eq!(first_attempt_at_for_scope(scope, interval), interval + 60);
+    assert_eq!(next_window_attempt_at(scope, interval), 2 * interval + 60);
 }
 
 #[test]
@@ -334,7 +335,8 @@ fn latest_result_includes_scope_schedule_and_observed_outcomes() {
         "eligible_count":20,
         "forecasted_count":10,
         "minimum_forecasted_count":16,
-        "model":"Naive 24h momentum extrapolation",
+        "model":"Naive 24h momentum screen with a target projection floor",
+        "target_move_pct":10.0,
         "model_description":"Unvalidated research.",
         "candidates":[]
     });
@@ -394,11 +396,12 @@ fn observed_outcomes_report_selected_top_pick_separately_from_top_five() {
     connection.execute(
         "INSERT INTO app.gainer_forecast_predictions
             (scope_id,protocol_id,forecast_cutoff,instrument_id,rank,source,
-             reference_bar_time,reference_close,predicted_return_pct,realized_return_pct,created_at,settled_at)
+             reference_bar_time,reference_close,predicted_return_pct,realized_return_pct,
+             maximum_high_return_pct,created_at,settled_at)
          VALUES(?1,?2,1800000000,'stockbit.stockbit_regular.area',1,?3,
-                1799913600,100.0,12.0,5.0,1800000000,1800100000),
+                1799913600,100.0,12.0,5.0,12.5,1800000000,1800100000),
                (?1,?2,1800000000,'stockbit.stockbit_regular.bbca',2,?3,
-                1799913600,100.0,9.0,-2.0,1800000000,1800100000)",
+                1799913600,100.0,9.0,-2.0,8.0,1800000000,1800100000)",
         params![scope.id(), scope.protocol(), "stockbit_regular_yfinance_fallback"],
     ).unwrap();
 
@@ -409,6 +412,10 @@ fn observed_outcomes_report_selected_top_pick_separately_from_top_five() {
     assert_eq!(outcomes["top_candidate_sample_count"], 1);
     assert_eq!(outcomes["top_candidate_mean_realized_return_pct"], 5.0);
     assert_eq!(outcomes["top_candidate_positive_return_rate_pct"], 100.0);
+    assert_eq!(outcomes["top_candidate_target_observation_count"], 1);
+    assert_eq!(outcomes["top_candidate_target_hit_count"], 1);
+    assert_eq!(outcomes["top_candidate_target_hit_rate_pct"], 100.0);
+    assert_eq!(outcomes["top_candidate_mean_maximum_high_return_pct"], 12.5);
 }
 
 #[test]

@@ -40,6 +40,7 @@ CREATE TABLE IF NOT EXISTS app.gainer_forecast_predictions (
     predicted_return_pct REAL NOT NULL,
     target_bar_time INTEGER,
     realized_return_pct REAL,
+    maximum_high_return_pct REAL,
     created_at INTEGER NOT NULL,
     settled_at INTEGER,
     PRIMARY KEY(scope_id,protocol_id,forecast_cutoff,instrument_id)

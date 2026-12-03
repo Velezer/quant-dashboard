@@ -18,28 +18,30 @@ lesson only when it will improve future tasks.
   Keep product/strategy search post-query when they must not change direction
   aggregates. Verify scoped plans use SEARCH and avoid temporary sorting.
 
-- A 4h chart bucket can exist even when one of its hourly candles is missing.
-  For a cross-sectional forecast, require four consecutive native hourly bars
-  per bucket and the same completed cutoff across pairs. Reset history at
-  gaps and keep stale or proxy series out of forecast coverage.
+- For the scheduled Tokocrypto forecast, use the latest completed native 15m
+  bar and a contiguous 24h history at the same cutoff across pairs. A gap or
+  stale native series must not produce a projection; do not aggregate 4h bars
+  for this forecast.
 - Keep the Tokocrypto forecast on a focused `/forecast` page linked from the
-  screener. Generate each result in a background scan after an aligned 4h close,
+  screener. Generate each result in a background scan after an aligned 15m close,
   persist it with scan status and the next run time, and let the page read that
   saved result with a light automatic refresh.
-- Keep the 4h scan cadence separate from the forecast horizon. A next-24h
+- Keep the 15m scan cadence separate from the forecast horizon. A next-24h
   performance forecast must expose a projected return percentage and target
   window; label any unvalidated momentum extrapolation and its limitations.
-- Keep its 80% cross-sectional coverage gate. Show the best currently covered
-  ticker separately as provisional while coverage is short, and retry every
-  minute up to 15 times so scans can overlap the bounded 12-tick candle sweep.
-  Shorten an already-persisted long coverage wait when deploying the faster
-  cadence; do not lower the gate or perform forecast work in the page's GET
-  request. Keep scan-error retries on their longer backoff.
-- Once that gate passes, rank every finite signed projection and always return
-  the top-ranked ticker, even when the return is flat or negative. Label a
-  non-positive leader as the highest relative projection, not a gainer, and
-  version its protocol so its prospective outcomes do not mix with the older
-  positive-only selection rule.
+- Keep its 80% cross-sectional coverage gate. Show a provisional ticker only
+  when its projected return meets the configured target floor; a partial subset
+  is not a full-market ranking. Retry every minute up to 15 times so scans can
+  overlap the bounded 12-tick candle sweep. Shorten an already-persisted long
+  coverage wait when deploying the faster cadence; do not lower the gate or
+  perform forecast work in the page's GET request. Keep scan-error retries on
+  their longer backoff.
+- Both current forecast scopes use a +10% projected-return floor. Rank only
+  qualifying projections and show an explicit empty state when full coverage
+  finds none. Label momentum extrapolations as unvalidated and not as
+  probabilities. Track Tokocrypto's next-24h maximum native 15m high and
+  Stockbit's next-session daily high separately from their close returns; keep
+  each scope's outcomes isolated by protocol version.
 - A shared gainer forecast worker must keep market schedules, universes,
   protocols, candle-source identities and target windows scoped per app/product.
   IDX targets settle on the next observed daily session bar; a Yahoo unadjusted

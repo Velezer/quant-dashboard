@@ -75,6 +75,7 @@ pub(super) fn initialize_app_runtime_storage_schema(
 ) -> Result<(), rusqlite::Error> {
     signal_alerts::reject_legacy_screener_tables(connection)?;
     connection.execute_batch(APP_RUNTIME_SCHEMA)?;
+    ensure_gainer_forecast_peak_return_column(connection)?;
     migrate_gainer_forecast_schedule(connection)?;
     ensure_entry_validation_protocol_column(connection)?;
     connections::initialize_market_app_schema(connection)?;
@@ -83,6 +84,27 @@ pub(super) fn initialize_app_runtime_storage_schema(
     foreign_flow::initialize_schema(connection)?;
     signal_alerts::initialize_schema(connection)?;
     pine_registry::initialize_schema(connection)
+}
+
+fn ensure_gainer_forecast_peak_return_column(
+    connection: &Connection,
+) -> Result<(), rusqlite::Error> {
+    let has_column = {
+        let mut statement =
+            connection.prepare("PRAGMA app.table_info(gainer_forecast_predictions)")?;
+        let columns = statement.query_map([], |row| row.get::<_, String>(1))?;
+        columns
+            .collect::<Result<Vec<_>, _>>()?
+            .iter()
+            .any(|name| name == "maximum_high_return_pct")
+    };
+    if !has_column {
+        connection.execute_batch(
+            "ALTER TABLE app.gainer_forecast_predictions
+             ADD COLUMN maximum_high_return_pct REAL",
+        )?;
+    }
+    Ok(())
 }
 
 fn migrate_gainer_forecast_schedule(connection: &Connection) -> Result<(), rusqlite::Error> {

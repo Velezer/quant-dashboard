@@ -134,20 +134,25 @@ profiles. One background worker runs the profiles on their market cadence, and
 the page loads the selected saved result automatically. Each profile has an
 independent universe, protocol, data source, schedule and outcome history.
 
-Tokocrypto scans after each aligned 4h close. It uses seven contiguous 4h
-buckets assembled from exact native 1h candles and projects the previous 24h
-close-to-close return into the next 24h. When at least 80% of eligible pairs
-and at least 10 pairs have fresh, contiguous history, the page shows the top
-five projections, including zero or negative returns. When coverage is short,
-it shows the top five among instruments with usable current history as a
-provisional subset; the subset is not a full-market ranking, and only its top
-pick is retained in outcome tracking while the other partial ranks are
-display-only. Tokenized stocks are excluded by exact product/category.
+Tokocrypto scans about one minute after each aligned 15m close. It uses exact
+contiguous native 15m candles and projects the previous 24h close-to-close
+return into the next 24h. It lists only projections of at least
++10%; this is a threshold on the naive trailing-return extrapolation, not a
+probability that the target will be reached. A full-coverage scan with no
+qualifying projection reports `NO_TARGET_CANDIDATES`. When at least 80% of
+eligible pairs and at least 10 pairs have fresh, contiguous history, the page
+shows up to five qualifying projections. When coverage is short, it shows up
+to five among instruments with usable current history as a provisional
+subset; the subset is not a full-market ranking, and only its top pick is
+retained in outcome tracking while the other partial ranks are display-only.
+Tokenized stocks are excluded by exact product/category.
 
 Stockbit scans at 14:00 WIB from active, verified `stockbit_regular` IDX
 listings, after the bounded daily history refresh has had time to run and before
-the IDX close. The target is the next available session close-to-close return;
-it is not labeled as a fixed 24-hour horizon.
+the IDX close. It lists only next-session close-to-close projections meeting
+the same +10% floor; a full-coverage scan with none reports
+`NO_TARGET_CANDIDATES`. This is the next available IDX session, not a fixed
+24-hour horizon.
 The only current price history is `stockbit_regular_yfinance_fallback` from
 Yahoo Finance, with `yahoo_unadjusted` prices. It is shown as a research proxy,
 not a Stockbit broker price. Returns are raw unadjusted close returns. Current
@@ -156,16 +161,21 @@ retrospective Stockbit tests would have survivorship bias.
 
 Each scope freezes its eligible instrument snapshot and cutoff for coverage
 retries. Results and top-five predictions are saved in the existing app SQLite
-database. Once the relevant next candle is available, the worker stores the
-realized gross return and the page reports the prospective sample count, mean
-return and positive-return rate. Those observations remain descriptive; neither
-baseline is promoted to validated status. Fee, spread, slippage and other costs
-are not included.
+database. For Tokocrypto, the worker settles only after it has all 96 contiguous
+native 15m candles in the forecast window. It stores the close-to-close return
+and maximum 15m-high return from the reference close. For Stockbit, it stores
+the next completed session close and daily high from the Yahoo proxy. Each scope
+reports how often the selected top pick's high touched +10%. These are
+theoretical gross price excursions, not fillable returns; fees, spread and
+slippage are not included. Missing or invalid Tokocrypto bars leave the outcome
+unsettled. New protocol versions keep target-hit observations separate from
+the earlier forecast rules. All observations remain descriptive; no model is
+promoted to validated status.
 
 The API selects a profile with `scope=tokocrypto_spot` or `scope=stockbit_idx`.
 The page shows profile-specific source, price basis, target, cutoff, coverage,
 schedule, recovery status and observed outcomes. It refreshes automatically;
 scans do not require a page action. Verify exact source matching, frozen retry
-universes, four-hour candle contiguity, daily-session target settlement,
+universes, 15-minute candle contiguity, daily-session target settlement,
 weekend scheduling, stale and insufficient-coverage states, and separation of
 each scope's forecast and outcome history.

@@ -10,20 +10,20 @@ const FORECAST_SCOPES = {
     tokocrypto_spot: {
         id: 'tokocrypto_spot',
         label: 'Tokocrypto Spot',
-        protocol: 'tokocrypto_native_momentum_top_rank_next_24h_return_forecast_v2',
+        protocol: 'tokocrypto_native_15m_momentum_10pct_target_next_24h_forecast_v4',
         targetKind: 'calendar_24h',
         target: 'Next 24h close-to-close return (%)',
         horizonSeconds: DAY_SECONDS,
         source: 'tokocrypto_native',
         provider: 'tokocrypto',
         priceBasis: 'venue_native',
-        scanIntervalSeconds: 4 * 60 * 60,
-        scanLabel: 'after each completed 4h close',
+        scanIntervalSeconds: 15 * 60,
+        scanLabel: 'about one minute after each completed 15m close',
     },
     stockbit_idx: {
         id: 'stockbit_idx',
         label: 'Stockbit IDX',
-        protocol: 'stockbit_yahoo_momentum_top_rank_next_idx_session_return_forecast_v2',
+        protocol: 'stockbit_yahoo_momentum_10pct_target_next_idx_session_return_forecast_v3',
         targetKind: 'next_idx_session',
         target: 'Next available IDX session close-to-close return (%)',
         horizonSeconds: null,
@@ -38,6 +38,7 @@ const FORECAST_STATUSES = new Set([
     'SCHEDULED',
     'READY',
     'INSUFFICIENT_COVERAGE',
+    'NO_TARGET_CANDIDATES',
 ]);
 const SCHEDULE_STATUSES = new Set([
     'scheduled',
@@ -170,6 +171,10 @@ function normalizeOutcomes(value) {
             top_candidate_mean_realized_return_pct: null,
             top_candidate_positive_return_rate_pct: null,
             top_candidate_latest_settled_at: null,
+            top_candidate_target_observation_count: 0,
+            top_candidate_target_hit_count: 0,
+            top_candidate_target_hit_rate_pct: null,
+            top_candidate_mean_maximum_high_return_pct: null,
         };
     }
     const sampleCount = countValue(value.sample_count, 'settled outcome');
@@ -178,6 +183,10 @@ function normalizeOutcomes(value) {
     const topCandidateSampleCount = countValue(value.top_candidate_sample_count ?? 0, 'settled top-pick outcome');
     const topCandidateMean = value.top_candidate_mean_realized_return_pct;
     const topCandidatePositiveRate = value.top_candidate_positive_return_rate_pct;
+    const targetObservationCount = countValue(value.top_candidate_target_observation_count ?? 0, 'settled target outcome');
+    const targetHitCount = countValue(value.top_candidate_target_hit_count ?? 0, 'target hit');
+    const targetHitRate = value.top_candidate_target_hit_rate_pct;
+    const meanMaximumHighReturn = value.top_candidate_mean_maximum_high_return_pct;
     if (mean !== null && mean !== undefined && (typeof mean !== 'number' || !Number.isFinite(mean))) {
         throw new Error('The forecast response has an invalid mean realized return.');
     }
@@ -194,6 +203,18 @@ function normalizeOutcomes(value) {
             || topCandidatePositiveRate < 0 || topCandidatePositiveRate > 100)) {
         throw new Error('The forecast response has an invalid top-pick positive return rate.');
     }
+    if (targetObservationCount > topCandidateSampleCount || targetHitCount > targetObservationCount) {
+        throw new Error('The forecast response has inconsistent target outcome counts.');
+    }
+    if (targetHitRate !== null && targetHitRate !== undefined
+        && (typeof targetHitRate !== 'number' || !Number.isFinite(targetHitRate)
+            || targetHitRate < 0 || targetHitRate > 100)) {
+        throw new Error('The forecast response has an invalid target hit rate.');
+    }
+    if (meanMaximumHighReturn !== null && meanMaximumHighReturn !== undefined
+        && (typeof meanMaximumHighReturn !== 'number' || !Number.isFinite(meanMaximumHighReturn))) {
+        throw new Error('The forecast response has an invalid maximum high return.');
+    }
     return {
         sample_count: sampleCount,
         mean_realized_return_pct: mean ?? null,
@@ -203,6 +224,10 @@ function normalizeOutcomes(value) {
         top_candidate_mean_realized_return_pct: topCandidateMean ?? null,
         top_candidate_positive_return_rate_pct: topCandidatePositiveRate ?? null,
         top_candidate_latest_settled_at: optionalEpoch(value.top_candidate_latest_settled_at, 'latest settled top-pick outcome'),
+        top_candidate_target_observation_count: targetObservationCount,
+        top_candidate_target_hit_count: targetHitCount,
+        top_candidate_target_hit_rate_pct: targetHitRate ?? null,
+        top_candidate_mean_maximum_high_return_pct: meanMaximumHighReturn ?? null,
     };
 }
 
@@ -220,11 +245,23 @@ export function normalizeGainerForecast(payload, scopeId = 'tokocrypto_spot') {
         throw new Error('The service returned data for a different forecast profile.');
     }
     const schedule = normalizeSchedule(payload.schedule, scope);
+    let targetMovePct = null;
+    if (payload.target_move_pct !== undefined && payload.target_move_pct !== null) {
+        if (typeof payload.target_move_pct !== 'number' || !Number.isFinite(payload.target_move_pct)
+            || payload.target_move_pct <= 0) {
+            throw new Error('The forecast response has an invalid target move.');
+        }
+        targetMovePct = payload.target_move_pct;
+    }
+    if (targetMovePct === null) {
+        throw new Error('The forecast response has an invalid target profile.');
+    }
     const outcomes = normalizeOutcomes(payload.observed_outcomes);
     if (payload.status === 'SCHEDULED') {
         return {
             scope: scope.id,
             status: 'SCHEDULED',
+            target_move_pct: targetMovePct,
             candidates: [],
             provisional_candidate: null,
             other_provisional_candidates: [],
@@ -269,19 +306,34 @@ export function normalizeGainerForecast(payload, scopeId = 'tokocrypto_spot') {
     if (payload.status === 'READY' && candidates.length === 0) {
         throw new Error('The service marked the forecast ready without a top candidate.');
     }
+    if (payload.status === 'NO_TARGET_CANDIDATES' && payload.candidates.length > 0) {
+        throw new Error('The service reported no qualifying target with a non-empty candidate list.');
+    }
+    const requireTargetProjection = candidate => {
+        if (targetMovePct !== null && candidate.forecast_return_pct < targetMovePct) {
+            throw new Error('A forecast candidate does not meet the '
+                + targetMovePct.toLocaleString('en-US') + '% projection floor.');
+        }
+        return candidate;
+    };
+    candidates.forEach(requireTargetProjection);
     const provisionalCandidate = payload.provisional_candidate === undefined || payload.provisional_candidate === null
         ? null
-        : normalizeCandidate(payload.provisional_candidate, scope);
+        : requireTargetProjection(normalizeCandidate(payload.provisional_candidate, scope));
     const rawOtherProvisionalCandidates = payload.other_provisional_candidates ?? [];
     if (!Array.isArray(rawOtherProvisionalCandidates)
         || rawOtherProvisionalCandidates.length > SHORTLIST_LIMIT - 1) {
         throw new Error('The forecast response has an invalid provisional shortlist.');
     }
     const otherProvisionalCandidates = rawOtherProvisionalCandidates
-        .map(candidate => normalizeCandidate(candidate, scope));
+        .map(candidate => requireTargetProjection(normalizeCandidate(candidate, scope)));
     if (payload.status === 'READY'
         && (provisionalCandidate !== null || otherProvisionalCandidates.length > 0)) {
         throw new Error('A full-coverage forecast cannot include provisional candidates.');
+    }
+    if (payload.status === 'NO_TARGET_CANDIDATES'
+        && (provisionalCandidate !== null || otherProvisionalCandidates.length > 0)) {
+        throw new Error('A scan without a qualifying target cannot include candidates.');
     }
     if (payload.status !== 'INSUFFICIENT_COVERAGE' && otherProvisionalCandidates.length > 0) {
         throw new Error('Only a partial-coverage forecast can include provisional projections.');
@@ -306,6 +358,7 @@ export function normalizeGainerForecast(payload, scopeId = 'tokocrypto_spot') {
     return {
         scope: scope.id,
         status: payload.status,
+        target_move_pct: targetMovePct,
         as_of: payload.as_of,
         forecast_until: forecastUntil,
         eligible_count: eligibleCount,
@@ -458,16 +511,35 @@ export function initializeGainerForecast(doc = document) {
                         ? '. Its last ticker remains visible as a stale research reference.'
                         : payload.provisional_candidate
                             ? '. Its provisional ranking remains visible as a stale partial-coverage reference.'
+                        : payload.status === 'NO_TARGET_CANDIDATES'
+                            ? '. Its full-coverage scan had no target-qualified projection.'
                         : '. No current ticker is available until a covered scan is ready.')
                     + nextScanMessage(payload.schedule, 'Next scheduled scan'),
+            };
+        }
+        if (payload.status === 'NO_TARGET_CANDIDATES') {
+            const target = formatForecastReturn(payload.target_move_pct);
+            const targetWindow = scope.id === 'tokocrypto_spot'
+                ? 'the next 24 hours'
+                : 'the next available IDX session';
+            return {
+                label: 'No ' + target + ' projection',
+                tone: 'pending',
+                message: 'Full history coverage is ready, but no ' + scope.label + ' projection reached ' + target
+                    + ' for ' + targetWindow + '.' + nextScanMessage(payload.schedule),
             };
         }
         if (payload.status === 'READY') {
             const topReturn = payload.candidates[0]?.forecast_return_pct;
             return {
-                label: topReturn > 0 ? 'Forecast ready' : 'Top-ranked ticker',
-                tone: topReturn > 0 ? 'valid' : 'pending',
-                message: (topReturn > 0
+                label: payload.target_move_pct !== null
+                    ? formatForecastReturn(payload.target_move_pct) + ' projection found'
+                    : topReturn > 0 ? 'Forecast ready' : 'Top-ranked ticker',
+                tone: payload.target_move_pct !== null ? 'pending' : topReturn > 0 ? 'valid' : 'pending',
+                message: (payload.target_move_pct !== null
+                    ? 'The top candidate meets the projected-return floor; historical '
+                        + formatForecastReturn(payload.target_move_pct) + ' target hits are tracked separately.'
+                    : topReturn > 0
                     ? 'The scheduled scan met its coverage minimum and ranks the highest projected return.'
                     : 'No positive return is projected. Showing the top-ranked ticker with the highest non-positive return.'
                 ) + nextScanMessage(payload.schedule),
@@ -477,6 +549,9 @@ export function initializeGainerForecast(doc = document) {
             const more = Math.max(0, payload.minimum_forecasted_count - payload.forecasted_count);
             const need = more ? ' ' + more.toLocaleString('en-US') + ' more instruments need current history.' : '';
             const provisional = payload.provisional_candidate;
+            const targetWindow = scope.id === 'tokocrypto_spot'
+                ? 'in the next 24 hours'
+                : 'for the next available IDX session';
             const additionalRanks = payload.other_provisional_candidates.length > 0
                 ? ' Showing ' + payload.other_provisional_candidates.length.toLocaleString('en-US')
                     + ' other ranked projections from the covered subset.'
@@ -493,7 +568,11 @@ export function initializeGainerForecast(doc = document) {
                         + ') as the highest projection among ' + payload.forecasted_count.toLocaleString('en-US')
                         + ' instruments with current history.' + additionalRanks
                         + ' This is partial coverage, not a full-market winner.' + need + retry
-                    : 'Coverage is below the service minimum and no instrument has usable current history yet.' + need + retry,
+                    : payload.forecasted_count > 0 && payload.target_move_pct !== null
+                        ? 'No covered instrument currently projects at least '
+                            + formatForecastReturn(payload.target_move_pct) + ' ' + targetWindow + '.'
+                            + ' Coverage is still partial, so an unobserved instrument could rank higher.' + need + retry
+                        : 'Coverage is below the service minimum and no instrument has usable current history yet.' + need + retry,
             };
         }
         return {
@@ -532,6 +611,9 @@ export function initializeGainerForecast(doc = document) {
         appendMeta(meta, 'Target', payload.forecast_target);
         if (payload.forecast_until) appendMeta(meta, 'Target window ends', formatDate(payload.forecast_until));
         appendMeta(meta, 'Model', payload.model);
+        if (payload.target_move_pct !== null) {
+            appendMeta(meta, 'Minimum projected return', formatForecastReturn(payload.target_move_pct));
+        }
         appendMeta(meta, 'Data source', scope.source === 'tokocrypto_native'
             ? 'Tokocrypto native Spot'
             : 'Yahoo Finance research proxy');
@@ -548,6 +630,11 @@ export function initializeGainerForecast(doc = document) {
             const additional = Math.max(0, payload.minimum_forecasted_count - payload.forecasted_count);
             host.append(element('p', 'gainer-forecast-exclusions',
                 additional.toLocaleString('en-US') + ' more instruments need current profile history before full-market coverage is met.'));
+            if (!payload.provisional_candidate && payload.forecasted_count > 0 && payload.target_move_pct !== null) {
+                host.append(element('p', 'gainer-forecast-exclusions',
+                    'No currently covered instrument has a momentum projection of at least '
+                        + formatForecastReturn(payload.target_move_pct) + '.'));
+            }
             if (payload.provisional_candidate) {
                 host.append(element('p', 'gainer-forecast-exclusions',
                     'The provisional list ranks only instruments with usable current history; its top ticker may not be the full-market leader.'));
@@ -565,9 +652,26 @@ export function initializeGainerForecast(doc = document) {
 
     function appendOutcomes(payload, host) {
         const outcomes = payload.outcomes;
+        const scope = scopeConfig(payload);
         const meta = element('dl', 'gainer-forecast-meta');
         appendMeta(meta, 'Settled Top 5 observations', outcomes.sample_count.toLocaleString('en-US'));
         appendMeta(meta, 'Settled top-pick observations', outcomes.top_candidate_sample_count.toLocaleString('en-US'));
+        if (payload.target_move_pct !== null) {
+            const target = formatForecastReturn(payload.target_move_pct);
+            appendMeta(meta, 'Top-pick ' + target + ' target checks', outcomes.top_candidate_target_observation_count.toLocaleString('en-US'));
+            if (outcomes.top_candidate_target_hit_rate_pct !== null) {
+                appendMeta(meta, 'Top picks that touched ' + target, outcomes.top_candidate_target_hit_count.toLocaleString('en-US')
+                    + ' / ' + outcomes.top_candidate_target_observation_count.toLocaleString('en-US')
+                    + ' · ' + outcomes.top_candidate_target_hit_rate_pct.toLocaleString('en-US', { maximumFractionDigits: 1 }) + '%');
+            }
+            if (outcomes.top_candidate_mean_maximum_high_return_pct !== null) {
+                const highLabel = scope.id === 'tokocrypto_spot'
+                    ? 'Mean maximum 15m high'
+                    : 'Mean next-session high';
+                appendMeta(meta, highLabel, outcomes.top_candidate_mean_maximum_high_return_pct
+                    .toLocaleString('en-US', { maximumFractionDigits: 2 }) + '%');
+            }
+        }
         if (outcomes.top_candidate_mean_realized_return_pct !== null) {
             appendMeta(meta, 'Mean realized return of top picks', outcomes.top_candidate_mean_realized_return_pct.toLocaleString('en-US', { maximumFractionDigits: 2 }) + '%');
         }
@@ -583,8 +687,14 @@ export function initializeGainerForecast(doc = document) {
         }
         if (outcomes.latest_settled_at) appendMeta(meta, 'Latest outcome settled', formatDate(outcomes.latest_settled_at));
         host.append(meta);
-        host.append(element('p', 'gainer-forecast-exclusions',
-            'Prospective observations are descriptive and do not validate this forecast model or include costs.'));
+        const outcomeLimits = payload.target_move_pct !== null
+            ? 'The ' + formatForecastReturn(payload.target_move_pct) + ' hit rate counts whether '
+                + (scope.id === 'tokocrypto_spot'
+                    ? 'any next-24h 15m high'
+                    : 'the next IDX session high')
+                + ' reached the threshold from the forecast reference close. It is a theoretical gross price excursion, not an actual fill or validated probability; fees and slippage are omitted.'
+            : 'Prospective observations are descriptive and do not validate this forecast model or include costs.';
+        host.append(element('p', 'gainer-forecast-exclusions', outcomeLimits));
     }
 
     function candidateName(candidate) {
@@ -707,8 +817,14 @@ export function initializeGainerForecast(doc = document) {
         }
         if (payload.status !== 'READY' || !payload.candidates.length) {
             const empty = payload.status === 'INSUFFICIENT_COVERAGE'
-                ? 'No instrument has usable current history yet. The background service will retry automatically.'
-                : 'No current ticker is available for the selected target window.';
+                ? payload.forecasted_count > 0 && payload.target_move_pct !== null
+                    ? 'No covered instrument reaches the ' + formatForecastReturn(payload.target_move_pct)
+                        + ' projection floor. The background service will retry as history coverage improves.'
+                    : 'No instrument has usable current history yet. The background service will retry automatically.'
+                : payload.status === 'NO_TARGET_CANDIDATES'
+                    ? 'No instrument reached the ' + formatForecastReturn(payload.target_move_pct)
+                        + ' projected-return floor in this full-coverage scan.'
+                    : 'No current ticker is available for the selected target window.';
             host.append(element('p', 'gainer-forecast-empty', empty));
             return;
         }
