@@ -344,7 +344,7 @@ test('ready page shows no candidate when none reaches the Tokocrypto target floo
         await new Promise(resolve => setImmediate(resolve));
         const renderedText = collectText(results);
         assert.match(renderedText, /No instrument reached the \+10% projected-return floor/);
-        assert.match(status.textContent, /No \+10% projection/);
+        assert.match(status.textContent, /no Tokocrypto projection reached \+10%/);
     } finally {
         globalThis.fetch = originalFetch;
     }
