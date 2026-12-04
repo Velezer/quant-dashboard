@@ -60,7 +60,7 @@ fn window_cutoff(scope: ForecastScope, now: i64) -> i64 {
             let interval = scope.scan_interval_seconds();
             now - now.rem_euclid(interval)
         }
-        ForecastScope::StockbitIdx => {
+        ForecastScope::StockbitIdx | ForecastScope::StockbitIdxLoser => {
             let local_day_start = (now + JAKARTA_OFFSET_SECONDS)
                 .div_euclid(SECONDS_PER_DAY)
                 .saturating_mul(SECONDS_PER_DAY)
@@ -90,7 +90,7 @@ fn next_window_attempt_at(scope: ForecastScope, cutoff: i64) -> i64 {
         ForecastScope::TokocryptoSpot => {
             first_attempt_at_for_scope(scope, cutoff + scope.scan_interval_seconds())
         }
-        ForecastScope::StockbitIdx => {
+        ForecastScope::StockbitIdx | ForecastScope::StockbitIdxLoser => {
             let mut next_cutoff = cutoff + SECONDS_PER_DAY;
             while !stockbit_scan_day(stockbit_weekday(next_cutoff)) {
                 next_cutoff += SECONDS_PER_DAY;
@@ -239,7 +239,7 @@ fn requeue_empty_stockbit_universe(
     mut schedule: ForecastSchedule,
     now: i64,
 ) -> Result<ForecastSchedule, rusqlite::Error> {
-    if scope != ForecastScope::StockbitIdx
+    if !scope.is_stockbit()
         || schedule.status != "complete"
         || schedule.universe_json != "[]"
     {
@@ -297,7 +297,7 @@ fn refresh_stockbit_first_attempt(
     schedule: &mut ForecastSchedule,
     now: i64,
 ) -> Result<(), rusqlite::Error> {
-    if scope != ForecastScope::StockbitIdx
+    if !scope.is_stockbit()
         || schedule.status != "scheduled"
         || schedule.attempt_count != 0
         || stockbit_window_passed(schedule.forecast_cutoff, now)
@@ -399,7 +399,7 @@ fn scheduled_forecast_tick_at(
     if schedule.next_attempt_at > now {
         return Ok((schedule.next_attempt_at - now).max(1) as u64);
     }
-    if scope == ForecastScope::StockbitIdx && stockbit_window_passed(cutoff, now) {
+    if scope.is_stockbit() && stockbit_window_passed(cutoff, now) {
         schedule.status = "complete".to_owned();
         schedule.next_attempt_at = next_window_attempt_at(scope, cutoff);
         save_schedule(&connection, &schedule, now).map_err(|error| error.to_string())?;
@@ -447,13 +447,17 @@ fn scheduled_forecast_tick_at(
 }
 
 pub(crate) fn background_gainer_forecast_loop(state: Arc<AppState>) {
-    eprintln!("[GainerForecast] Scheduled Tokocrypto Spot and Stockbit IDX forecast worker initialized.");
+    eprintln!("[GainerForecast] Scheduled Tokocrypto Spot and Stockbit gainer/loser forecast worker initialized.");
     while state.last_registry_sync_epoch.load(Ordering::Relaxed) == 0 {
         thread::sleep(Duration::from_secs(15));
     }
     loop {
         let mut wait_seconds = FORECAST_CHECK_INTERVAL_SECONDS;
-        for scope in [ForecastScope::TokocryptoSpot, ForecastScope::StockbitIdx] {
+        for scope in [
+            ForecastScope::TokocryptoSpot,
+            ForecastScope::StockbitIdx,
+            ForecastScope::StockbitIdxLoser,
+        ] {
             match scheduled_forecast_tick(&state, scope) {
                 Ok(scope_wait) => wait_seconds = wait_seconds.min(scope_wait),
                 Err(error) => eprintln!("[GainerForecast] {} scheduled scan failed: {error}", scope.id()),
@@ -504,7 +508,7 @@ pub(crate) fn gainer_forecast_latest(
                     "next_scan_at": next_scan_at,
                     "last_error": (!schedule.last_error.is_empty()).then_some(schedule.last_error),
                     "forecast_cutoff": schedule.forecast_cutoff,
-                    "target_window_passed": scope == ForecastScope::StockbitIdx
+                    "target_window_passed": scope.is_stockbit()
                         && (stockbit_window_passed(schedule.forecast_cutoff, now)
                             || schedule.forecast_cutoff != cutoff),
                     "scope_id": scope.id(),
@@ -532,6 +536,12 @@ pub(crate) fn gainer_forecast_latest(
         }
     };
     if let Some(object) = payload.as_object_mut() {
+        // Older saved Stockbit gainer payloads predate the direction field.
+        // The selected scope is authoritative when returning stored results.
+        object.insert(
+            "forecast_direction".to_owned(),
+            Value::from(scope.forecast_direction()),
+        );
         object.insert("schedule".to_owned(), schedule_json);
         object.insert("observed_outcomes".to_owned(), observed_outcomes(connection, scope)?);
     }

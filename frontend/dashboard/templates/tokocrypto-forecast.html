@@ -23,18 +23,19 @@
         <section id="gainer-forecast" class="scope-panel gainer-forecast" aria-labelledby="gainer-forecast-title" tabindex="-1">
             <div class="section-heading gainer-forecast-heading">
                 <div>
-                    <h1 id="gainer-forecast-title">Next gainer forecasts</h1>
-                    <p class="small-text">Both profiles list only naive momentum projections that meet their configured target floor. Tokocrypto refreshes after completed native 15-minute candles and checks the following 24-hour high; Stockbit checks the next IDX session high from Yahoo Finance research data. These baselines are unvalidated, so a projection is not a probability or guarantee.</p>
+                    <h1 id="gainer-forecast-title">Next gainer and loser forecasts</h1>
+                    <p class="small-text">Tokocrypto and Stockbit gainer profiles show naive momentum projections of at least +10%. Stockbit also has a separate loser profile for projections of −10% or lower. Tokocrypto refreshes after completed native 15-minute candles; Stockbit forecasts the next IDX session from Yahoo Finance research data. Results are unvalidated research, not probabilities or guarantees.</p>
                 </div>
                 <span id="gainer-forecast-validation" class="state-badge pending">Unvalidated research</span>
             </div>
             <div class="gainer-forecast-scope" role="group" aria-label="Forecast market">
                 <button id="gainer-forecast-tab-tokocrypto_spot" type="button" aria-pressed="true">Tokocrypto Spot</button>
-                <button id="gainer-forecast-tab-stockbit_idx" type="button" aria-pressed="false">Stockbit IDX</button>
+                <button id="gainer-forecast-tab-stockbit_idx" type="button" aria-pressed="false">Stockbit Gainers</button>
+                <button id="gainer-forecast-tab-stockbit_idx_loser" type="button" aria-pressed="false">Stockbit Losers</button>
             </div>
             <p id="gainer-forecast-status" class="status-message" role="status" aria-live="polite">Loading the latest saved scheduled forecast…</p>
             <div id="gainer-forecast-results" class="gainer-forecast-results" aria-live="polite" aria-busy="false"></div>
-            <p class="gainer-forecast-limits">Results refresh automatically. Tokocrypto uses native Spot 15-minute candles and checks the maximum 15-minute high over the next 24 hours from the forecast reference close. Stockbit checks the next session high using Yahoo Finance unadjusted prices, a research proxy rather than Stockbit broker prices. A target touch is a theoretical gross price excursion, not proof that an order could fill or exit at that price; fees and slippage are omitted. Partial-coverage rankings exclude instruments without current history; only the provisional top pick is retained in outcome tracking, while other partial ranks are display-only. All forecasts remain unvalidated research.</p>
+            <p class="gainer-forecast-limits">Results refresh automatically. Tokocrypto uses native Spot 15-minute candles and checks the maximum 15-minute high over the next 24 hours. Stockbit checks the next-session high for gainers and low for losers using Yahoo Finance unadjusted prices, a research proxy rather than Stockbit broker prices. Target touches are theoretical gross price excursions, not proof that an order could fill or exit at that price; fees and slippage are omitted. Partial-coverage rankings exclude instruments without current history; only the provisional top pick is retained in outcome tracking, while other partial ranks are display-only. All forecasts remain unvalidated research.</p>
         </section>
         <footer class="page-footer"><span>Research only · No orders are placed</span><a href="/#appSignalReadinessPanel">Market data checks</a><a href="/">Back to screener</a></footer>
     </main>

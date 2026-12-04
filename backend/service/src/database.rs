@@ -76,6 +76,8 @@ pub(super) fn initialize_app_runtime_storage_schema(
     signal_alerts::reject_legacy_screener_tables(connection)?;
     connection.execute_batch(APP_RUNTIME_SCHEMA)?;
     ensure_gainer_forecast_peak_return_column(connection)?;
+    ensure_gainer_forecast_minimum_low_return_column(connection)?;
+    migrate_gainer_forecast_scope_checks(connection)?;
     migrate_gainer_forecast_schedule(connection)?;
     ensure_entry_validation_protocol_column(connection)?;
     connections::initialize_market_app_schema(connection)?;
@@ -105,6 +107,102 @@ fn ensure_gainer_forecast_peak_return_column(
         )?;
     }
     Ok(())
+}
+
+fn ensure_gainer_forecast_minimum_low_return_column(
+    connection: &Connection,
+) -> Result<(), rusqlite::Error> {
+    let has_column = {
+        let mut statement =
+            connection.prepare("PRAGMA app.table_info(gainer_forecast_predictions)")?;
+        let columns = statement.query_map([], |row| row.get::<_, String>(1))?;
+        columns
+            .collect::<Result<Vec<_>, _>>()?
+            .iter()
+            .any(|name| name == "minimum_low_return_pct")
+    };
+    if !has_column {
+        connection.execute_batch(
+            "ALTER TABLE app.gainer_forecast_predictions
+             ADD COLUMN minimum_low_return_pct REAL",
+        )?;
+    }
+    Ok(())
+}
+
+fn migrate_gainer_forecast_scope_checks(
+    connection: &Connection,
+) -> Result<(), rusqlite::Error> {
+    let mut migration_needed = false;
+    for table in [
+        "gainer_forecast_schedule",
+        "gainer_forecast_runs",
+        "gainer_forecast_predictions",
+    ] {
+        let definition: String = connection.query_row(
+            "SELECT sql FROM app.sqlite_schema WHERE type='table' AND name=?1",
+            [table],
+            |row| row.get(0),
+        )?;
+        migration_needed |= !definition.contains("stockbit_idx_loser");
+    }
+    if !migration_needed {
+        return Ok(());
+    }
+    connection.execute_batch(
+        "BEGIN IMMEDIATE;
+         DROP INDEX IF EXISTS app.idx_gainer_forecast_runs_recent;
+         DROP INDEX IF EXISTS app.idx_gainer_forecast_predictions_pending;
+         CREATE TABLE app.gainer_forecast_schedule_new (
+             scope_id TEXT PRIMARY KEY CHECK(scope_id IN ('tokocrypto_spot','stockbit_idx','stockbit_idx_loser')),
+             protocol_id TEXT NOT NULL,forecast_cutoff INTEGER NOT NULL DEFAULT 0,
+             status TEXT NOT NULL DEFAULT 'scheduled'
+                 CHECK(status IN ('scheduled','running','waiting_for_coverage','complete','error')),
+             attempt_count INTEGER NOT NULL DEFAULT 0,last_attempt_at INTEGER NOT NULL DEFAULT 0,
+             next_attempt_at INTEGER NOT NULL DEFAULT 0,last_error TEXT NOT NULL DEFAULT '',
+             result_json TEXT NOT NULL DEFAULT '{}',universe_json TEXT NOT NULL DEFAULT 'null',
+             updated_at INTEGER NOT NULL DEFAULT 0
+         );
+         INSERT INTO app.gainer_forecast_schedule_new
+             SELECT scope_id,protocol_id,forecast_cutoff,status,attempt_count,last_attempt_at,
+                    next_attempt_at,last_error,result_json,universe_json,updated_at
+             FROM app.gainer_forecast_schedule;
+         DROP TABLE app.gainer_forecast_schedule;
+         ALTER TABLE app.gainer_forecast_schedule_new RENAME TO gainer_forecast_schedule;
+         CREATE TABLE app.gainer_forecast_runs_new (
+             scope_id TEXT NOT NULL CHECK(scope_id IN ('tokocrypto_spot','stockbit_idx','stockbit_idx_loser')),
+             protocol_id TEXT NOT NULL,forecast_cutoff INTEGER NOT NULL,computed_at INTEGER NOT NULL,
+             status TEXT NOT NULL,result_json TEXT NOT NULL,
+             PRIMARY KEY(scope_id,protocol_id,forecast_cutoff)
+         );
+         INSERT INTO app.gainer_forecast_runs_new
+             SELECT scope_id,protocol_id,forecast_cutoff,computed_at,status,result_json
+             FROM app.gainer_forecast_runs;
+         DROP TABLE app.gainer_forecast_runs;
+         ALTER TABLE app.gainer_forecast_runs_new RENAME TO gainer_forecast_runs;
+         CREATE TABLE app.gainer_forecast_predictions_new (
+             scope_id TEXT NOT NULL CHECK(scope_id IN ('tokocrypto_spot','stockbit_idx','stockbit_idx_loser')),
+             protocol_id TEXT NOT NULL,forecast_cutoff INTEGER NOT NULL,instrument_id TEXT NOT NULL,
+             rank INTEGER NOT NULL,source TEXT NOT NULL,reference_bar_time INTEGER NOT NULL,
+             reference_close REAL NOT NULL,predicted_return_pct REAL NOT NULL,target_bar_time INTEGER,
+             realized_return_pct REAL,maximum_high_return_pct REAL,minimum_low_return_pct REAL,
+             created_at INTEGER NOT NULL,settled_at INTEGER,
+             PRIMARY KEY(scope_id,protocol_id,forecast_cutoff,instrument_id)
+         );
+         INSERT INTO app.gainer_forecast_predictions_new
+             SELECT scope_id,protocol_id,forecast_cutoff,instrument_id,rank,source,
+                    reference_bar_time,reference_close,predicted_return_pct,target_bar_time,
+                    realized_return_pct,maximum_high_return_pct,minimum_low_return_pct,
+                    created_at,settled_at
+             FROM app.gainer_forecast_predictions;
+         DROP TABLE app.gainer_forecast_predictions;
+         ALTER TABLE app.gainer_forecast_predictions_new RENAME TO gainer_forecast_predictions;
+         CREATE INDEX app.idx_gainer_forecast_runs_recent
+             ON gainer_forecast_runs(scope_id,computed_at DESC);
+         CREATE INDEX app.idx_gainer_forecast_predictions_pending
+             ON gainer_forecast_predictions(scope_id,settled_at,forecast_cutoff);
+         COMMIT;",
+    )
 }
 
 fn migrate_gainer_forecast_schedule(connection: &Connection) -> Result<(), rusqlite::Error> {
