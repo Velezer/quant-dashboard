@@ -352,7 +352,7 @@ test('partial coverage shows a provisional ticker only when its projection meets
         assert.match(renderedText, /BTC\/IDR/);
         assert.match(renderedText, /\+12\.5%/);
         assert.match(renderedText, /Partial coverage · provisional/);
-        assert.match(renderedText, /may not be the full-market leader/);
+        assert.match(renderedText, /may not be the full-market gainer/);
         assert.match(status.textContent, /highest projection among 10 instruments/);
     } finally {
         globalThis.fetch = originalFetch;
