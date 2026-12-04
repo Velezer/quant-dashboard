@@ -22,7 +22,7 @@ fn schedule_database() -> Connection {
                  instrument_id TEXT NOT NULL,rank INTEGER NOT NULL,source TEXT NOT NULL,
                  reference_bar_time INTEGER NOT NULL,reference_close REAL NOT NULL,
                  predicted_return_pct REAL NOT NULL,target_bar_time INTEGER,
-                 realized_return_pct REAL,maximum_high_return_pct REAL,
+                 realized_return_pct REAL,maximum_high_return_pct REAL,minimum_low_return_pct REAL,
                  created_at INTEGER NOT NULL,settled_at INTEGER,
                  PRIMARY KEY(scope_id,protocol_id,forecast_cutoff,instrument_id)
              );",

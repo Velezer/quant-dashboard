@@ -127,12 +127,12 @@ UNVALIDATED_RESEARCH: browser-computed reports never promote live profiles.
 10. Reject or revise the protocol if causal tests fail, universe coverage is
     inadequate or resource checks regress. No result changes live eligibility.
 
-## Scheduled next-gainer forecasts
+## Scheduled gainer and loser forecasts
 
-The dedicated `/forecast` page has separate Tokocrypto Spot and Stockbit IDX
-profiles. One background worker runs the profiles on their market cadence, and
-the page loads the selected saved result automatically. Each profile has an
-independent universe, protocol, data source, schedule and outcome history.
+The dedicated `/forecast` page has separate Tokocrypto Spot, Stockbit Gainers,
+and Stockbit Losers profiles. One background worker runs the profiles on their
+market cadence, and the page loads the selected saved result automatically.
+Each profile has an independent protocol, schedule and outcome history.
 
 Tokocrypto scans about one minute after each aligned 15m close. It uses exact
 contiguous native 15m candles and projects the previous 24h close-to-close
@@ -147,12 +147,12 @@ subset; the subset is not a full-market ranking, and only its top pick is
 retained in outcome tracking while the other partial ranks are display-only.
 Tokenized stocks are excluded by exact product/category.
 
-Stockbit scans at 14:00 WIB from active, verified `stockbit_regular` IDX
-listings, after the bounded daily history refresh has had time to run and before
-the IDX close. It lists only next-session close-to-close projections meeting
-the same +10% floor; a full-coverage scan with none reports
-`NO_TARGET_CANDIDATES`. This is the next available IDX session, not a fixed
-24-hour horizon.
+Stockbit Gainers and Losers scan at 14:00 WIB from active, verified
+`stockbit_regular` IDX listings, after the bounded daily history refresh has
+had time to run and before the IDX close. Gainers list projections of at least
++10%; Losers list projections of -10% or lower. Each profile reports
+`NO_TARGET_CANDIDATES` when full coverage finds none. These target the next
+available IDX session, not a fixed 24-hour horizon.
 The only current price history is `stockbit_regular_yfinance_fallback` from
 Yahoo Finance, with `yahoo_unadjusted` prices. It is shown as a research proxy,
 not a Stockbit broker price. Returns are raw unadjusted close returns. Current
@@ -164,15 +164,17 @@ retries. Results and top-five predictions are saved in the existing app SQLite
 database. For Tokocrypto, the worker settles only after it has all 96 contiguous
 native 15m candles in the forecast window. It stores the close-to-close return
 and maximum 15m-high return from the reference close. For Stockbit, it stores
-the next completed session close and daily high from the Yahoo proxy. Each scope
-reports how often the selected top pick's high touched +10%. These are
+the next completed session close, daily high, and daily low from the Yahoo
+proxy. Gainer profiles measure whether the next-session high reached +10%; the
+loser profile measures whether the next-session low reached -10%. These are
 theoretical gross price excursions, not fillable returns; fees, spread and
 slippage are not included. Missing or invalid Tokocrypto bars leave the outcome
 unsettled. New protocol versions keep target-hit observations separate from
 the earlier forecast rules. All observations remain descriptive; no model is
 promoted to validated status.
 
-The API selects a profile with `scope=tokocrypto_spot` or `scope=stockbit_idx`.
+The API selects a profile with `scope=tokocrypto_spot`, `scope=stockbit_idx`,
+or `scope=stockbit_idx_loser`.
 The page shows profile-specific source, price basis, target, cutoff, coverage,
 schedule, recovery status and observed outcomes. It refreshes automatically;
 scans do not require a page action. Verify exact source matching, frozen retry

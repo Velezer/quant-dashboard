@@ -4,6 +4,7 @@ import { initializeGainerForecast, normalizeGainerForecast } from './gainer-fore
 
 const SCOPES = {
     tokocrypto_spot: {
+        forecast_direction: 'up',
         protocol_id: 'tokocrypto_native_15m_momentum_10pct_target_next_24h_forecast_v4',
         target_kind: 'calendar_24h',
         forecast_target: 'Next 24h close-to-close return (%)',
@@ -15,7 +16,20 @@ const SCOPES = {
     },
     stockbit_idx: {
         scope_id: 'stockbit_idx',
+        forecast_direction: 'up',
         protocol_id: 'stockbit_yahoo_momentum_10pct_target_next_idx_session_return_forecast_v3',
+        target_kind: 'next_idx_session',
+        forecast_target: 'Next available IDX session close-to-close return (%)',
+        forecast_horizon_seconds: null,
+        source_family: 'stockbit_regular_yfinance_fallback',
+        data_provider: 'yfinance',
+        price_basis: 'yahoo_unadjusted',
+        scan_interval_seconds: 86_400,
+    },
+    stockbit_idx_loser: {
+        scope_id: 'stockbit_idx_loser',
+        forecast_direction: 'down',
+        protocol_id: 'stockbit_yahoo_momentum_loser_10pct_target_next_idx_session_return_forecast_v1',
         target_kind: 'next_idx_session',
         forecast_target: 'Next available IDX session close-to-close return (%)',
         forecast_horizon_seconds: null,
@@ -59,9 +73,11 @@ function forecast(overrides = {}, scopeId = 'tokocrypto_spot') {
         ...scope,
         model: scopeId === 'tokocrypto_spot'
             ? 'Naive 24h momentum screen with a target projection floor'
-            : 'Naive next-session momentum screen with a target projection floor',
+            : scopeId === 'stockbit_idx_loser'
+                ? 'Naive next-session downside momentum screen with a target threshold'
+                : 'Naive next-session momentum screen with a target projection floor',
         model_description: 'Momentum baseline; unvalidated research.',
-        target_move_pct: 10,
+        target_move_pct: scopeId === 'stockbit_idx_loser' ? -10 : 10,
         validation_status: 'UNVALIDATED_RESEARCH',
         candidates: [],
         provisional_candidate: null,
@@ -358,8 +374,8 @@ test('ready page shows no candidate when none reaches the Tokocrypto target floo
         initializeGainerForecast(doc);
         await new Promise(resolve => setImmediate(resolve));
         const renderedText = collectText(results);
-        assert.match(renderedText, /No instrument reached the \+10% projected-return floor/);
-        assert.match(status.textContent, /no Tokocrypto Spot projection reached \+10% for the next 24 hours/);
+        assert.match(renderedText, /No instrument projected at least \+10% in this full-coverage scan/);
+        assert.match(status.textContent, /no Tokocrypto Spot projection met at least \+10% for the next 24 hours/);
     } finally {
         globalThis.fetch = originalFetch;
     }
@@ -407,6 +423,7 @@ function fakeDocument() {
         'gainer-forecast-results',
         'gainer-forecast-tab-tokocrypto_spot',
         'gainer-forecast-tab-stockbit_idx',
+        'gainer-forecast-tab-stockbit_idx_loser',
     ]) elements.set(id, fakeElement());
     return {
         doc: {

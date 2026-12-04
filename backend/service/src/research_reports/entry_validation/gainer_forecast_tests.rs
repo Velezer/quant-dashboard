@@ -445,7 +445,7 @@ fn stockbit_outcome_uses_latest_version_of_next_observed_session_bar() {
         ).unwrap();
     }
 
-    let target = next_stockbit_target_candle(
+    let target = super::outcomes::next_stockbit_target_candle(
         &connection,
         "BBCA.JK",
         reference_time,
@@ -457,10 +457,11 @@ fn stockbit_outcome_uses_latest_version_of_next_observed_session_bar() {
             (target_time + hour_seconds) * NANOS_PER_SECOND,
             125.0,
             136.0,
+            125.0,
         ),
     );
     assert_eq!(
-        next_stockbit_target_candle(
+        super::outcomes::next_stockbit_target_candle(
             &connection,
             "BBCA.JK",
             reference_time,
@@ -508,7 +509,7 @@ fn stockbit_outcomes_roll_up_hourly_history_and_wait_for_session_close() {
     let target_time = 11 * NANOS_PER_DAY - jakarta_offset;
 
     assert_eq!(
-        next_stockbit_target_candle(
+        super::outcomes::next_stockbit_target_candle(
             &connection,
             "BBCA.JK",
             reference_time,
@@ -517,13 +518,13 @@ fn stockbit_outcomes_roll_up_hourly_history_and_wait_for_session_close() {
         None,
     );
     assert_eq!(
-        next_stockbit_target_candle(
+        super::outcomes::next_stockbit_target_candle(
             &connection,
             "BBCA.JK",
             reference_time,
             (target_time + 17 * 60 * 60 * NANOS_PER_SECOND) / NANOS_PER_SECOND,
         ).unwrap(),
-        Some((target_time, 110.0, 125.0)),
+        Some((target_time, 110.0, 125.0, 110.0)),
     );
 }
 

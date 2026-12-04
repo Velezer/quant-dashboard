@@ -4,7 +4,7 @@ CREATE TABLE IF NOT EXISTS app.gainer_research_reports (
     computed_at INTEGER NOT NULL, report_json TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS app.gainer_forecast_schedule (
-    scope_id TEXT PRIMARY KEY CHECK(scope_id IN ('tokocrypto_spot','stockbit_idx')),
+    scope_id TEXT PRIMARY KEY CHECK(scope_id IN ('tokocrypto_spot','stockbit_idx','stockbit_idx_loser')),
     protocol_id TEXT NOT NULL,
     forecast_cutoff INTEGER NOT NULL DEFAULT 0,
     status TEXT NOT NULL DEFAULT 'scheduled'
@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS app.gainer_forecast_schedule (
     updated_at INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS app.gainer_forecast_runs (
-    scope_id TEXT NOT NULL CHECK(scope_id IN ('tokocrypto_spot','stockbit_idx')),
+    scope_id TEXT NOT NULL CHECK(scope_id IN ('tokocrypto_spot','stockbit_idx','stockbit_idx_loser')),
     protocol_id TEXT NOT NULL,
     forecast_cutoff INTEGER NOT NULL,
     computed_at INTEGER NOT NULL,
@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS app.gainer_forecast_runs (
 CREATE INDEX IF NOT EXISTS app.idx_gainer_forecast_runs_recent
     ON gainer_forecast_runs(scope_id,computed_at DESC);
 CREATE TABLE IF NOT EXISTS app.gainer_forecast_predictions (
-    scope_id TEXT NOT NULL CHECK(scope_id IN ('tokocrypto_spot','stockbit_idx')),
+    scope_id TEXT NOT NULL CHECK(scope_id IN ('tokocrypto_spot','stockbit_idx','stockbit_idx_loser')),
     protocol_id TEXT NOT NULL,
     forecast_cutoff INTEGER NOT NULL,
     instrument_id TEXT NOT NULL,
@@ -41,6 +41,7 @@ CREATE TABLE IF NOT EXISTS app.gainer_forecast_predictions (
     target_bar_time INTEGER,
     realized_return_pct REAL,
     maximum_high_return_pct REAL,
+    minimum_low_return_pct REAL,
     created_at INTEGER NOT NULL,
     settled_at INTEGER,
     PRIMARY KEY(scope_id,protocol_id,forecast_cutoff,instrument_id)

@@ -30,19 +30,20 @@ lesson only when it will improve future tasks.
   performance forecast must expose a projected return percentage and target
   window; label any unvalidated momentum extrapolation and its limitations.
 - Keep its 80% cross-sectional coverage gate. Show a provisional ticker only
-  when its projected return meets the configured target floor; a partial subset
+  when its projected return meets the selected profile's target; a partial subset
   is not a full-market ranking. Retry every minute up to 15 times so scans can
   overlap the bounded 12-tick candle sweep. Shorten an already-persisted long
   coverage wait when deploying the faster cadence; do not lower the gate or
   perform forecast work in the page's GET request. Keep scan-error retries on
   their longer backoff.
-- Both current forecast scopes use a +10% projected-return floor. Rank only
-  qualifying projections and show an explicit empty state when full coverage
-  finds none. Label momentum extrapolations as unvalidated and not as
-  probabilities. Track Tokocrypto's next-24h maximum native 15m high and
-  Stockbit's next-session daily high separately from their close returns; keep
+- Gainer forecast profiles use a +10% projected-return threshold; Stockbit
+  Losers uses -10% or lower. Rank only direction-matching projections and show
+  an explicit empty state when full coverage finds none. Label momentum
+  extrapolations as unvalidated and not as probabilities. Track Tokocrypto's
+  next-24h maximum native 15m high, Stockbit Gainers' next-session high, and
+  Stockbit Losers' next-session low separately from their close returns; keep
   each scope's outcomes isolated by protocol version.
-- A shared gainer forecast worker must keep market schedules, universes,
+- A shared forecast worker must keep market schedules, universes,
   protocols, candle-source identities and target windows scoped per app/product.
   IDX targets settle on the next observed daily session bar; a Yahoo unadjusted
   series remains a labeled research proxy. Save frozen run snapshots and
